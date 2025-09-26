@@ -83,13 +83,25 @@ function extractCompanyNames(text: string, excludeBrand: string): string[] {
     let cleaned = candidate
       .replace(/^(?:such as|including|like|namely|for example)\s+/i, '')
       .replace(/\([^)]*\)/g, '') // Remove parentheses content
-      .replace(/[""''`]/g, '') // Remove quotes
+      .replace(/[""''`*]/g, '') // Remove quotes and asterisks
       .replace(/^\d+\.\s*/, '') // Remove list numbers
       .replace(/^[-*•]\s*/, '') // Remove bullet points
+      .replace(/\s*[-–]\s*https?:\/\/[^\s]+/g, '') // Remove URLs
       .trim()
     
     // Skip if it's the brand we're analyzing or too short
-    if (cleaned.toLowerCase().includes(excludeBrand.toLowerCase()) || cleaned.length < 2) {
+    if (cleaned.toLowerCase().includes(excludeBrand.toLowerCase()) || cleaned.length < 3) {
+      return
+    }
+    
+    // Skip obvious invalid patterns
+    const lowerCleaned = cleaned.toLowerCase()
+    if (lowerCleaned.includes('official') || 
+        lowerCleaned.includes('website') || 
+        lowerCleaned.includes('share') || 
+        lowerCleaned.includes('voice') || 
+        lowerCleaned.includes('estimated') ||
+        lowerCleaned.includes('justification')) {
       return
     }
     
@@ -107,41 +119,51 @@ function extractFromStructuredSection(section: string, excludeBrand: string): Co
   const competitors: Competitor[] = []
   console.log('Parsing structured competitor section:', section.substring(0, 200))
   
-  // Only extract competitors that have clear company names and valid URLs
+  // More flexible patterns to extract competitors with URLs
   const patterns = [
     // Pattern: Company Name - website.com or Company Name: website.com
-    /([A-Z][a-zA-Z]{2,20}(?:\s+[A-Z][a-zA-Z]{2,20})?)\s*[-:–]\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gm,
+    /([A-Z][a-zA-Z\s&.]{2,30}?)\s*[-:–]\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gm,
     // Pattern: Company Name (website.com)
-    /([A-Z][a-zA-Z]{2,20}(?:\s+[A-Z][a-zA-Z]{2,20})?)\s*\(\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\s*\)/gm,
+    /([A-Z][a-zA-Z\s&.]{2,30}?)\s*\(\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\s*\)/gm,
     // Pattern: 1. Company Name - website.com
-    /\d+\.\s*([A-Z][a-zA-Z]{2,20}(?:\s+[A-Z][a-zA-Z]{2,20})?)\s*[-–]\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gm,
+    /\d+\.\s*([A-Z][a-zA-Z\s&.]{2,30}?)\s*[-–]\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gm,
     // Pattern for table format: | Company Name | website.com |
-    /\|\s*([A-Z][a-zA-Z]{2,20}(?:\s+[A-Z][a-zA-Z]{2,20})?)\s*\|\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\s*\|/gm
+    /\|\s*([A-Z][a-zA-Z\s&.]{2,30}?)\s*\|\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\s*\|/gm,
+    // Pattern: **Company Name** - website.com
+    /\*\*([A-Z][a-zA-Z\s&.]{2,30}?)\*\*\s*[-:–]?\s*(https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gm
   ]
   
   for (const pattern of patterns) {
     const matches = section.matchAll(pattern)
     
     for (const match of matches) {
-      const name = match[1]?.trim()
+      let name = match[1]?.trim()
       const url = match[2]?.trim()
       
-      if (name && url && 
-          !name.toLowerCase().includes(excludeBrand.toLowerCase()) && 
-          name.toLowerCase() !== excludeBrand.toLowerCase() && // Extra check for exact match
-          isValidCompanyName(name) && 
-          isValidUrl(url) &&
-          isRealCompanyDomain(url)) {
-        // Final validation: name should match domain somewhat
-        const domain = extractDomain(url).toLowerCase()
-        const nameLower = name.toLowerCase().replace(/\s+/g, '')
-        
-        // Skip if name is a generic term or doesn't relate to domain at all
-        if (isGenericTerm(nameLower)) continue
-        
-        // Extra check: skip if domain contains the brand name
-        if (domain.includes(excludeBrand.toLowerCase())) continue
-        
+      if (!name || !url) continue
+      
+      // Clean up the name
+      name = name.replace(/[*"'`]/g, '').trim()
+      
+      // Basic validation
+      if (name.toLowerCase().includes(excludeBrand.toLowerCase()) || 
+          name.toLowerCase() === excludeBrand.toLowerCase()) {
+        continue
+      }
+      
+      // Skip obvious generic terms
+      const lowerName = name.toLowerCase()
+      if (lowerName.includes('official') || 
+          lowerName.includes('website') || 
+          lowerName.includes('share') || 
+          lowerName.includes('voice') || 
+          lowerName.includes('estimated') ||
+          lowerName.includes('justification') ||
+          lowerName.length < 3) {
+        continue
+      }
+      
+      if (isValidUrl(url) && isRealCompanyDomain(url)) {
         competitors.push({
           name: formatCompanyName(name),
           url: url,
@@ -232,40 +254,44 @@ function extractSingleCompanyName(text: string): string | null {
 }
 
 function isValidCompanyName(name: string): boolean {
-  // Filter out common false positives
-  const invalidPatterns = [
-    /^(?:a|an|the|and|or|but|in|on|at|to|for|of|with|by|is|are|was|were|be|been|have|has|had|do|does|did|will|would|could|should|may|might|can|must)$/i,
-    /^(?:more|less|better|best|top|leading|popular|common|similar|different|other|such|like|including|namely)$/i,
-    /^(?:features?|tools?|services?|solutions?|platforms?|apps?|software|systems?|products?|options?)$/i,
-    /^(?:users?|customers?|clients?|companies?|businesses?|organizations?|firms?)$/i,
-    /^(?:email|marketing|validation|verification|automation|analytics|crm|saas|api|website|domain|url|link)$/i,
-    /^\d+$/,
-    /^.{1,2}$/,
-    /^(?:etc|vs|versus|compared?|alternative|competition|competitor|market|industry|official|website|identified)$/i,
-    /^(?:share|voice|mentions|platforms|analysis|summary|overview|report)$/i,
-    /^identified\s+\d+$/i,  // "Identified 1", "Identified 2", etc.
-    /^\w+\s+\d+$/i,  // Any word followed by a number
-    /^(?:estimated|justification|brand|visibility|percentage)$/i, // Additional generic terms
-    /^[a-z]+$/i, // All lowercase single words without proper capitalization
+  // Simple blacklist of obvious invalid terms
+  const invalidTerms = [
+    'official', 'website', 'share', 'voice', 'estimated', 'justification', 
+    'brand', 'visibility', 'percentage', 'analysis', 'summary', 'overview', 
+    'report', 'identified', 'competitor', 'market', 'industry', 'platform',
+    'service', 'solution', 'tool', 'feature', 'option', 'alternative'
   ]
   
-  // Must have at least one letter and reasonable length
-  if (!/[a-zA-Z]/.test(name) || name.length < 3 || name.length > 50) {
+  const lowerName = name.toLowerCase().trim()
+  
+  // Must have reasonable length
+  if (lowerName.length < 2 || lowerName.length > 50) {
     return false
   }
   
-  // Should not be all uppercase (likely an acronym or generic term)
-  if (name === name.toUpperCase() && name.length < 6) {
+  // Must contain at least one letter
+  if (!/[a-zA-Z]/.test(name)) {
     return false
   }
   
-  // Should have proper capitalization (first letter uppercase) for legitimate company names
-  // unless it contains dots (like last.fm) or is a known exception
-  if (name.length > 3 && name[0] === name[0].toLowerCase() && !name.includes('.')) {
+  // Skip if it's just a number or contains "identified X" pattern
+  if (/^\d+$/.test(lowerName) || /identified\s+\d+/.test(lowerName)) {
     return false
   }
   
-  return !invalidPatterns.some(pattern => pattern.test(name))
+  // Skip if it's an exact match for invalid terms
+  if (invalidTerms.includes(lowerName)) {
+    return false
+  }
+  
+  // Skip if it's mostly invalid terms
+  const words = lowerName.split(/\s+/)
+  const invalidWordCount = words.filter(word => invalidTerms.includes(word)).length
+  if (invalidWordCount > words.length / 2) {
+    return false
+  }
+  
+  return true
 }
 
 function countCompetitorMentions(content: string, competitorName: string): number {
