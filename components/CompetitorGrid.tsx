@@ -1,0 +1,246 @@
+'use client'
+
+import { motion } from 'framer-motion'
+import { ExternalLink, TrendingUp, Users, Globe } from 'lucide-react'
+import { Competitor } from '@/lib/ai-analysis'
+import Image from 'next/image'
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
+import { extractDomain } from '@/lib/utils'
+
+interface CompetitorGridProps {
+  competitors: Competitor[]
+}
+
+const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#6b7280', '#ec4899', '#14b8a6']
+
+export function CompetitorGrid({ competitors }: CompetitorGridProps) {
+  const displayedCompetitors = competitors.slice(0, 8)
+  const allCompetitors = competitors
+  
+  const pieData = displayedCompetitors.map((competitor, index) => ({
+    name: competitor.name,
+    value: competitor.shareOfVoice,
+    color: COLORS[index % COLORS.length]
+  }))
+
+  const totalMentions = competitors.reduce((sum, comp) => sum + comp.mentions, 0)
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, delay: 0.4 }}
+      className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100"
+    >
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Competitive Landscape</h2>
+        <p className="text-gray-600">
+          Competitors mentioned alongside your brand in AI responses
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        {/* Share of Voice Chart */}
+        <div className="lg:col-span-1">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Share of Voice</h3>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={pieData}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={50}
+                  outerRadius={85}
+                  paddingAngle={3}
+                  dataKey="value"
+                >
+                  {pieData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip 
+                  formatter={(value) => [`${value}%`, 'Share of Voice']}
+                  contentStyle={{ 
+                    backgroundColor: '#fff', 
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '8px',
+                    boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)'
+                  }}
+                />
+                <Legend 
+                  verticalAlign="bottom"
+                  height={50}
+                  formatter={(value) => value.length > 15 ? value.substring(0, 15) + '...' : value}
+                  wrapperStyle={{
+                    paddingTop: '20px',
+                    fontSize: '11px',
+                    lineHeight: '14px'
+                  }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Summary Stats */}
+        <div className="lg:col-span-2">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Competition Overview</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="p-4 bg-blue-50 rounded-lg">
+              <Users className="w-8 h-8 text-blue-600 mb-2" />
+              <div className="text-2xl font-bold text-blue-900">{competitors.length}</div>
+              <div className="text-sm text-blue-600">Total Competitors</div>
+            </div>
+            <div className="p-4 bg-green-50 rounded-lg">
+              <TrendingUp className="w-8 h-8 text-green-600 mb-2" />
+              <div className="text-2xl font-bold text-green-900">{totalMentions}</div>
+              <div className="text-sm text-green-600">Total Mentions</div>
+            </div>
+            <div className="p-4 bg-purple-50 rounded-lg">
+              <Globe className="w-8 h-8 text-purple-600 mb-2" />
+              <div className="text-2xl font-bold text-purple-900">
+                {competitors.filter(c => c.url).length}
+              </div>
+              <div className="text-sm text-purple-600">With Websites</div>
+            </div>
+            <div className="p-4 bg-orange-50 rounded-lg">
+              <ExternalLink className="w-8 h-8 text-orange-600 mb-2" />
+              <div className="text-2xl font-bold text-orange-900">
+                {Math.round(competitors.reduce((sum, comp) => sum + comp.shareOfVoice, 0))}%
+              </div>
+              <div className="text-sm text-orange-600">Market Share</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Competitor Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {allCompetitors.map((competitor, index) => (
+          <motion.div
+            key={competitor.name}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 * index }}
+            className={`competitor-card p-4 border border-gray-200 rounded-xl hover:shadow-lg transition-all duration-300 group h-full ${index >= 8 ? 'hidden' : ''}`}
+          >
+            <div className="flex items-start justify-between mb-3">
+              <div className="flex items-start space-x-3 flex-1 min-w-0">
+                <div className="w-10 h-10 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
+                  {competitor.url ? (
+                    <img
+                      src={`https://www.google.com/s2/favicons?domain=${extractDomain(competitor.url)}&sz=32`}
+                      alt=""
+                      className="w-6 h-6"
+                      onError={(e) => {
+                        // Hide the broken image and show fallback
+                        const img = e.target as HTMLImageElement
+                        img.style.display = 'none'
+                        const fallback = img.nextElementSibling
+                        if (fallback) {
+                          (fallback as HTMLElement).style.display = 'flex'
+                        }
+                      }}
+                    />
+                  ) : null}
+                  <div 
+                    className="w-6 h-6 bg-blue-500 rounded flex items-center justify-center text-white text-xs font-bold"
+                    style={{ display: competitor.url ? 'none' : 'flex' }}
+                  >
+                    {competitor.name.charAt(0)}
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-gray-900 text-sm break-words line-clamp-2" title={competitor.name}>
+                    {competitor.name}
+                  </h3>
+                  {competitor.url && (
+                    <a
+                      href={competitor.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-blue-600 hover:text-blue-800 truncate block"
+                      title={competitor.url}
+                    >
+                      {extractDomain(competitor.url)}
+                    </a>
+                  )}
+                </div>
+              </div>
+              {competitor.url && (
+                <a
+                  href={competitor.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <ExternalLink className="w-4 h-4 text-gray-400 hover:text-gray-600" />
+                </a>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex justify-between items-center">
+                <span className="text-sm text-gray-600">Share of Voice</span>
+                <span className="font-semibold text-gray-900">
+                  {competitor.shareOfVoice}%
+                </span>
+              </div>
+              
+              <div className="w-full bg-gray-200 rounded-full h-2">
+                <motion.div
+                  className="h-2 rounded-full"
+                  style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${competitor.shareOfVoice}%` }}
+                  transition={{ duration: 1, delay: 0.5 + (0.1 * index) }}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 pt-2">
+                <div>
+                  <div className="text-sm text-gray-600">Mentions</div>
+                  <div className="font-semibold text-gray-900">{competitor.mentions}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-gray-600">Platforms</div>
+                  <div className="font-semibold text-gray-900">{competitor.platforms.length}</div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1 pt-2">
+                {competitor.platforms.map((platform) => (
+                  <span
+                    key={platform}
+                    className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded-full capitalize"
+                  >
+                    {platform.replace('_', ' ')}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+
+      {competitors.length > 8 && (
+        <div className="mt-6 text-center">
+          <button 
+            onClick={() => {
+              // Expand to show all competitors
+              const hiddenCards = document.querySelectorAll('.competitor-card.hidden')
+              hiddenCards.forEach(card => card.classList.remove('hidden'))
+              // Hide the button
+              const button = document.querySelector('.view-all-button') as HTMLElement
+              if (button) button.style.display = 'none'
+            }}
+            className="view-all-button px-6 py-2 text-blue-600 border border-blue-600 rounded-lg hover:bg-blue-50 transition-colors"
+          >
+            View All {competitors.length} Competitors
+          </button>
+        </div>
+      )}
+    </motion.div>
+  )
+}
