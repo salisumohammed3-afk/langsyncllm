@@ -33,8 +33,8 @@ Analyze your brand's visibility across major AI search engines including ChatGPT
 
 1. Clone the repository:
 ```bash
-git clone https://github.com/yourusername/langsync.git
-cd langsync
+git clone https://github.com/aykacmusa/langsyncllm.git
+cd langsyncllm
 ```
 
 2. Install dependencies:
@@ -61,7 +61,7 @@ npm run dev
 
 The easiest way to deploy is using [Vercel](https://vercel.com):
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/yourusername/langsync)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/aykacmusa/langsyncllm)
 
 1. Click the button above or import your repository in Vercel
 2. Add your environment variables:
