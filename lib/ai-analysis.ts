@@ -62,7 +62,7 @@ export async function analyzeAIPlatforms(
         throw new Error(`No content received from ${platform}`)
       }
       
-      const visibilityScore = calculateVisibilityScore(content, brandName, websiteUrl)
+      const visibilityScore = calculateVisibilityScore(content, brandName, websiteUrl, platform)
       const competitors = extractCompetitors(content, brandName)
       
       console.log(`${platform} analysis complete: ${visibilityScore.totalScore} score, ${competitors.length} competitors`)

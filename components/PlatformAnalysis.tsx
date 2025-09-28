@@ -12,32 +12,27 @@ interface PlatformAnalysisProps {
 const platformConfig = {
   chatgpt: {
     name: 'ChatGPT',
-    icon: Brain,
-    color: '#10b981',
+    logo: '/ailogos/ChatGPT-Logo.svg.png',
     description: 'OpenAI\'s conversational AI'
   },
   perplexity: {
     name: 'Perplexity',
-    icon: Search,
-    color: '#6366f1',
+    logo: '/ailogos/perplexity-ai-icon.webp',
     description: 'AI-powered search engine'
   },
   google_ai: {
     name: 'Google AI',
-    icon: TrendingUp,
-    color: '#f59e0b',
+    logo: '/ailogos/Google_AI_2018_29.webp',
     description: 'Google\'s AI search features'
   },
   deepseek: {
     name: 'DeepSeek',
-    icon: Brain,
-    color: '#8b5cf6',
+    logo: '/ailogos/deepseek-ai-icon-logo-png_seeklogo-611473.png',
     description: 'Advanced AI reasoning model'
   },
   claude: {
     name: 'Claude',
-    icon: Brain,
-    color: '#ec4899',
+    logo: '/ailogos/Claude_AI_symbol.svg.png',
     description: 'Anthropic\'s AI assistant'
   }
 }
@@ -46,8 +41,7 @@ export function PlatformAnalysis({ platforms }: PlatformAnalysisProps) {
   const chartData = platforms.map(platform => ({
     name: platformConfig[platform.platform].name,
     score: platform.visibilityScore.totalScore,
-    mentions: platform.visibilityScore.brandMentions,
-    color: platformConfig[platform.platform].color
+    mentions: platform.visibilityScore.brandMentions
   }))
 
   return (
@@ -80,9 +74,10 @@ export function PlatformAnalysis({ platforms }: PlatformAnalysisProps) {
               }}
             />
             <Bar dataKey="score" radius={[4, 4, 0, 0]}>
-              {chartData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={entry.color} />
-              ))}
+              {chartData.map((entry, index) => {
+                const colors = ['#10b981', '#6366f1', '#f59e0b', '#8b5cf6', '#ec4899']
+                return <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
+              })}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -97,8 +92,6 @@ export function PlatformAnalysis({ platforms }: PlatformAnalysisProps) {
             return null
           }
           
-          const Icon = config.icon
-          
           return (
             <motion.div
               key={platform.platform}
@@ -109,11 +102,21 @@ export function PlatformAnalysis({ platforms }: PlatformAnalysisProps) {
             >
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center space-x-3">
-                  <div 
-                    className="w-10 h-10 rounded-lg flex items-center justify-center text-white"
-                    style={{ backgroundColor: config.color }}
-                  >
-                    <Icon className="w-5 h-5" />
+                  <div className="w-10 h-10 flex items-center justify-center">
+                    <img 
+                      src={config.logo} 
+                      alt={`${config.name} logo`}
+                      className="w-10 h-10 object-contain"
+                      onError={(e) => {
+                        // Fallback to first letter if logo fails to load
+                        const target = e.target as HTMLImageElement;
+                        target.style.display = 'none';
+                        const fallback = document.createElement('div');
+                        fallback.className = 'w-10 h-10 bg-gray-200 rounded-lg flex items-center justify-center text-gray-600 font-bold text-sm';
+                        fallback.textContent = config.name.charAt(0);
+                        target.parentNode?.appendChild(fallback);
+                      }}
+                    />
                   </div>
                   <div>
                     <h3 className="font-semibold text-gray-900">{config.name}</h3>
@@ -134,7 +137,9 @@ export function PlatformAnalysis({ platforms }: PlatformAnalysisProps) {
                 <div className="w-full bg-gray-200 rounded-full h-2">
                   <motion.div
                     className="h-2 rounded-full"
-                    style={{ backgroundColor: config.color }}
+                    style={{ 
+                      backgroundColor: ['#10b981', '#6366f1', '#f59e0b', '#8b5cf6', '#ec4899'][index % 5]
+                    }}
                     initial={{ width: 0 }}
                     animate={{ width: `${platform.visibilityScore.totalScore}%` }}
                     transition={{ duration: 1, delay: 0.5 + (0.2 * index) }}

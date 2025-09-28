@@ -22,7 +22,8 @@ export interface VisibilityScore {
 export function calculateVisibilityScore(
   content: string,
   brandName: string,
-  websiteUrl?: string
+  websiteUrl?: string,
+  platform?: string
 ): VisibilityScore {
   const text = content.toLowerCase()
   const brandLower = brandName.toLowerCase()
@@ -63,6 +64,14 @@ export function calculateVisibilityScore(
     if (match) {
       let explicitScore = parseFloat(match[1])
       console.log(`Found explicit score using pattern: ${explicitScore}%`)
+      
+      // Validate if the explicit score is realistic for the brand type
+      const isRealisticScore = validateExplicitScore(explicitScore, brandName, isMajorBrand, platform)
+      
+      if (!isRealisticScore) {
+        console.log(`Explicit score ${explicitScore}% seems unrealistic for ${brandName} from ${platform || 'unknown platform'}, falling back to calculated score`)
+        break // Exit pattern matching and use fallback calculation
+      }
       
       // For major brands, ensure minimum visibility score
       if (isMajorBrand && explicitScore < 70) {
@@ -115,10 +124,28 @@ export function calculateVisibilityScore(
   // Total score (max 100)
   let totalScore = Math.min(100, mentionScore + contextScore + prominenceScore + detailScore)
   
-  // For major brands, ensure minimum score of 70
+  // Apply universal caps - no calculated score should exceed realistic maximums
+  const maxCalculatedScore = isMajorBrand ? 90 : 65 // Universal cap for all platforms
+  if (totalScore > maxCalculatedScore) {
+    console.log(`Capping calculated score for ${brandName} from ${platform || 'unknown platform'}: ${totalScore} -> ${maxCalculatedScore}`)
+    totalScore = maxCalculatedScore
+  }
+  
+  // Apply additional platform-specific caps if needed
+  if (platform === 'google_ai') {
+    // Google AI gets even stricter caps due to inflation tendency
+    const maxGoogleAIScore = isMajorBrand ? 85 : 60
+    if (totalScore > maxGoogleAIScore) {
+      console.log(`Applying additional Google AI cap for ${brandName}: ${totalScore} -> ${maxGoogleAIScore}`)
+      totalScore = maxGoogleAIScore
+    }
+  }
+  
+  // For major brands, ensure minimum score of 70 (but respect platform caps)
   if (isMajorBrand && totalScore < 70) {
-    console.log(`Adjusting fallback score for major brand ${brandName}: ${totalScore} -> 70`)
-    totalScore = 70
+    const minScore = platform === 'google_ai' ? Math.min(70, 85) : 70
+    console.log(`Adjusting fallback score for major brand ${brandName}: ${totalScore} -> ${minScore}`)
+    totalScore = minScore
   }
   
   return {
@@ -245,6 +272,87 @@ function calculateDetailScore(content: string, brandName: string): number {
 
 function escapeRegExp(string: string): string {
   return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function validateExplicitScore(score: number, brandName: string, isMajorBrand: boolean, platform?: string): boolean {
+  const brandLower = brandName.toLowerCase()
+  
+  // Well-known industry leaders that should have moderate-high scores
+  const industryLeaders = [
+    'hubspot', 'mailchimp', 'sendgrid', 'constant contact', 'aweber', 'convertkit',
+    'drip', 'klaviyo', 'activecampaign', 'getresponse', 'campaign monitor',
+    'sendinblue', 'moosend', 'mailjet', 'benchmark', 'emma', 'vertical response',
+    'icontact', 'mad mimi', 'mailerlite', 'omnisend', 'sendlane', 'autopilot',
+    'marketo', 'pardot', 'eloqua', 'infusionsoft', 'ontraport', 'sharpspring',
+    'salesforce', 'hubspot', 'zoho', 'pipedrive', 'freshworks', 'intercom',
+    'zendesk', 'drift', 'livechat', 'olark', 'crisp', 'tidio', 'uservoice',
+    'freshdesk', 'help scout', 'kayako', 'groove', 'desk', 'teamwork',
+    'monday', 'asana', 'trello', 'basecamp', 'jira', 'confluence',
+    'slack', 'discord', 'teams', 'zoom', 'skype', 'gotomeeting',
+    'webex', 'bluejeans', 'whereby', 'meet', 'hangouts'
+  ]
+  
+  // Established niche brands
+  const nicheBrands = [
+    'lemlist', 'woodpecker', 'reply', 'saleshandy', 'gmass', 'mixmax',
+    'boomerang', 'rightinbox', 'streak', 'copper', 'nimble', 'insightly',
+    'capsule', 'less annoying crm', 'really simple systems', 'apptivo',
+    'bitrix24', 'sugar crm', 'vtiger', 'suite crm', 'fat free crm'
+  ]
+  
+  const isIndustryLeader = industryLeaders.includes(brandLower)
+  const isNicheBrand = nicheBrands.includes(brandLower)
+  
+  // Define realistic score ranges
+  let maxRealisticScore: number
+  let minRealisticScore: number
+  
+  if (isMajorBrand) {
+    // Major global brands: 70-95%
+    maxRealisticScore = 95
+    minRealisticScore = 70
+  } else if (isIndustryLeader) {
+    // Well-known industry leaders: 40-70%  
+    maxRealisticScore = 70
+    minRealisticScore = 40
+  } else if (isNicheBrand) {
+    // Established niche brands: 20-40%
+    maxRealisticScore = 40
+    minRealisticScore = 20
+  } else {
+    // Smaller or newer brands: 5-20%
+    maxRealisticScore = 20
+    minRealisticScore = 5
+  }
+  
+  // Universal caps - no brand should ever get 100% visibility
+  if (score >= 100) {
+    console.log(`${platform || 'Platform'} returned ${score}% which is unrealistic for any brand, rejecting`)
+    return false
+  }
+  
+  // Very high scores (95%+) should only be for the most dominant brands
+  if (score >= 95 && !isMajorBrand) {
+    console.log(`${platform || 'Platform'} returned ${score}% for non-major brand, likely inflated, rejecting`)
+    return false
+  }
+  
+  // Apply platform-specific adjustments (Google AI tends to give more inflated scores)
+  if (platform === 'google_ai') {
+    console.log(`Applying stricter validation for Google AI platform`)
+    // For non-major brands, be even more restrictive with Google AI
+    if (!isMajorBrand && score >= 70) {
+      console.log(`Google AI returned ${score}% for non-major brand, likely inflated, rejecting`)
+      return false
+    }
+  }
+  
+  // Check if the score is within realistic bounds
+  const isRealistic = score >= minRealisticScore && score <= maxRealisticScore
+  
+  console.log(`Brand: ${brandName}, Platform: ${platform || 'unknown'}, Category: ${isMajorBrand ? 'Major' : isIndustryLeader ? 'Industry Leader' : isNicheBrand ? 'Niche' : 'Small/New'}, Score: ${score}%, Range: ${minRealisticScore}-${maxRealisticScore}%, Realistic: ${isRealistic}`)
+  
+  return isRealistic
 }
 
 function analyzeSentiment(content: string, brandName: string): VisibilityScore['sentiment'] {

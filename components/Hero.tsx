@@ -1,7 +1,6 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Brain, Search, TrendingUp } from 'lucide-react'
 
 export function Hero() {
   return (
@@ -31,7 +30,11 @@ export function Hero() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              <Brain className="w-5 h-5 text-green-500" />
+              <img 
+                src="/ailogos/ChatGPT-Logo.svg.png" 
+                alt="ChatGPT logo" 
+                className="w-5 h-5 object-contain"
+              />
               <span>ChatGPT</span>
             </motion.div>
             
@@ -41,7 +44,11 @@ export function Hero() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.3 }}
             >
-              <Search className="w-5 h-5 text-blue-500" />
+              <img 
+                src="/ailogos/perplexity-ai-icon.webp" 
+                alt="Perplexity logo" 
+                className="w-5 h-5 object-contain"
+              />
               <span>Perplexity</span>
             </motion.div>
             
@@ -51,7 +58,11 @@ export function Hero() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.4 }}
             >
-              <TrendingUp className="w-5 h-5 text-orange-500" />
+              <img 
+                src="/ailogos/Google_AI_2018_29.webp" 
+                alt="Google AI logo" 
+                className="w-5 h-5 object-contain"
+              />
               <span>Google AI</span>
             </motion.div>
             
@@ -61,7 +72,11 @@ export function Hero() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.5 }}
             >
-              <Brain className="w-5 h-5 text-purple-500" />
+              <img 
+                src="/ailogos/deepseek-ai-icon-logo-png_seeklogo-611473.png" 
+                alt="DeepSeek logo" 
+                className="w-5 h-5 object-contain"
+              />
               <span>DeepSeek</span>
             </motion.div>
             
@@ -71,7 +86,11 @@ export function Hero() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.6 }}
             >
-              <Brain className="w-5 h-5 text-pink-500" />
+              <img 
+                src="/ailogos/Claude_AI_symbol.svg.png" 
+                alt="Claude logo" 
+                className="w-5 h-5 object-contain"
+              />
               <span>Claude</span>
             </motion.div>
           </div>

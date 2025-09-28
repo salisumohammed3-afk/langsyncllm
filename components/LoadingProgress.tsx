@@ -9,11 +9,11 @@ interface LoadingProgressProps {
 }
 
 const platforms = [
-  { id: 'chatgpt', name: 'ChatGPT', icon: Brain, color: 'from-green-400 to-green-600' },
-  { id: 'perplexity', name: 'Perplexity', icon: Search, color: 'from-blue-400 to-blue-600' },
-  { id: 'google_ai', name: 'Google AI', icon: TrendingUp, color: 'from-orange-400 to-orange-600' },
-  { id: 'deepseek', name: 'DeepSeek', icon: Brain, color: 'from-purple-400 to-purple-600' },
-  { id: 'claude', name: 'Claude', icon: Brain, color: 'from-pink-400 to-pink-600' },
+  { id: 'chatgpt', name: 'ChatGPT', logo: '/ailogos/ChatGPT-Logo.svg.png' },
+  { id: 'perplexity', name: 'Perplexity', logo: '/ailogos/perplexity-ai-icon.webp' },
+  { id: 'google_ai', name: 'Google AI', logo: '/ailogos/Google_AI_2018_29.webp' },
+  { id: 'deepseek', name: 'DeepSeek', logo: '/ailogos/deepseek-ai-icon-logo-png_seeklogo-611473.png' },
+  { id: 'claude', name: 'Claude', logo: '/ailogos/Claude_AI_symbol.svg.png' },
 ]
 
 export function LoadingProgress({ brandName }: LoadingProgressProps) {
@@ -82,7 +82,6 @@ export function LoadingProgress({ brandName }: LoadingProgressProps) {
 
       <div className="grid grid-cols-5 gap-4 mb-8">
         {platforms.map((platform, index) => {
-          const Icon = platform.icon
           return (
             <motion.div
               key={platform.id}
@@ -101,9 +100,22 @@ export function LoadingProgress({ brandName }: LoadingProgressProps) {
                   repeat: Infinity,
                   delay: index * 0.3
                 }}
-                className={`w-16 h-16 mx-auto mb-2 bg-gradient-to-r ${platform.color} rounded-2xl flex items-center justify-center shadow-lg`}
+                className="w-16 h-16 mx-auto mb-2 flex items-center justify-center"
               >
-                <Icon className="w-8 h-8 text-white" />
+                <img 
+                  src={platform.logo} 
+                  alt={`${platform.name} logo`}
+                  className="w-16 h-16 object-contain"
+                  onError={(e) => {
+                    // Fallback to first letter if logo fails to load
+                    const target = e.target as HTMLImageElement;
+                    target.style.display = 'none';
+                    const fallback = document.createElement('div');
+                    fallback.className = 'w-16 h-16 bg-gray-200 rounded-2xl flex items-center justify-center text-gray-600 font-bold text-lg';
+                    fallback.textContent = platform.name.charAt(0);
+                    target.parentNode?.appendChild(fallback);
+                  }}
+                />
               </motion.div>
               <p className="text-xs font-medium text-gray-700">{platform.name}</p>
             </motion.div>
