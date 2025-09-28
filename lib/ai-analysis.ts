@@ -28,6 +28,22 @@ export interface PlatformResult {
   competitors: Competitor[]
 }
 
+export interface CompetitorContext {
+  pricing: number        // mentions in pricing context
+  features: number       // mentions in features context  
+  market: number         // mentions in market position context
+  alternatives: number   // mentions as alternative/replacement
+  comparison: number     // direct comparisons
+}
+
+export interface CompetitorIntelligence {
+  strengths: string[]           // what they're known for
+  positioning: string          // market position vs your brand
+  mentionSentiment: 'positive' | 'neutral' | 'negative'
+  competitiveGap: 'ahead' | 'similar' | 'behind'  // relative to your brand
+  actionableInsight: string    // specific recommendation
+}
+
 export interface Competitor {
   name: string
   url?: string
@@ -35,6 +51,9 @@ export interface Competitor {
   platforms: string[]
   shareOfVoice: number
   favicon?: string
+  // NEW: Intelligence features
+  context: CompetitorContext
+  intelligence: CompetitorIntelligence
 }
 
 export interface AnalysisResults {
@@ -168,6 +187,18 @@ function aggregateCompetitors(platformResults: PlatformResult[], brandName: stri
         const existing = competitorMap.get(key)!
         existing.mentions += competitor.mentions
         existing.platforms = [...new Set([...existing.platforms, result.platform])]
+        
+        // Merge context data
+        existing.context.pricing += competitor.context.pricing
+        existing.context.features += competitor.context.features
+        existing.context.market += competitor.context.market
+        existing.context.alternatives += competitor.context.alternatives
+        existing.context.comparison += competitor.context.comparison
+        
+        // Update intelligence based on merged data - use the most comprehensive one
+        if (competitor.intelligence.strengths.length > existing.intelligence.strengths.length) {
+          existing.intelligence = competitor.intelligence
+        }
       } else {
         competitorMap.set(key, {
           ...competitor,
@@ -178,13 +209,44 @@ function aggregateCompetitors(platformResults: PlatformResult[], brandName: stri
   })
   
   const competitors = Array.from(competitorMap.values())
-  const totalMentions = competitors.reduce((sum, comp) => sum + comp.mentions, 0)
   
-  // Calculate share of voice
+  // Filter out competitors with very low mentions (noise reduction)
+  const relevantCompetitors = competitors.filter(comp => comp.mentions >= 2)
+  
+  // Calculate share of voice based on top competitors only (more meaningful percentages)
+  const topCompetitors = relevantCompetitors
+    .sort((a, b) => b.mentions - a.mentions)
+    .slice(0, 8) // Top 8 most mentioned competitors
+  
+  const topTotalMentions = topCompetitors.reduce((sum, comp) => sum + comp.mentions, 0)
+  
+  // Calculate share of voice with boosts for multi-platform presence
   competitors.forEach((competitor) => {
-    competitor.shareOfVoice = totalMentions > 0 
-      ? Math.round((competitor.mentions / totalMentions) * 100) 
-      : 0
+    let baseMentions = competitor.mentions
+    
+    // Boost for appearing on multiple platforms
+    const platformBoost = Math.max(1, competitor.platforms.length * 0.2)
+    const adjustedMentions = baseMentions * platformBoost
+    
+    // Calculate share of voice based on top competitors pool
+    if (topTotalMentions > 0 && topCompetitors.some(top => top.name === competitor.name)) {
+      competitor.shareOfVoice = Math.round((adjustedMentions / topTotalMentions) * 100)
+      
+      // Apply minimum thresholds to avoid very low scores
+      if (competitor.mentions >= 5) {
+        competitor.shareOfVoice = Math.max(competitor.shareOfVoice, 15) // Min 15% for high-mention competitors
+      } else if (competitor.mentions >= 3) {
+        competitor.shareOfVoice = Math.max(competitor.shareOfVoice, 10) // Min 10% for medium-mention competitors
+      } else if (competitor.mentions >= 2) {
+        competitor.shareOfVoice = Math.max(competitor.shareOfVoice, 5) // Min 5% for low-mention competitors
+      }
+      
+      // Cap at reasonable maximum
+      competitor.shareOfVoice = Math.min(competitor.shareOfVoice, 40)
+    } else {
+      // For competitors not in top pool, give them a small share
+      competitor.shareOfVoice = Math.min(5, Math.round((competitor.mentions / Math.max(topTotalMentions, 10)) * 100))
+    }
   })
   
   return competitors.sort((a, b) => b.mentions - a.mentions)

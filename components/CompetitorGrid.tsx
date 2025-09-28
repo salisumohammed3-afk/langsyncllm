@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ExternalLink, TrendingUp, Users, Globe } from 'lucide-react'
+import { ExternalLink, TrendingUp, Users, Globe, Target, Lightbulb, BarChart3, Award } from 'lucide-react'
 import { Competitor } from '@/lib/ai-analysis'
 import Image from 'next/image'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
@@ -14,8 +14,8 @@ interface CompetitorGridProps {
 const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#6b7280', '#ec4899', '#14b8a6']
 
 export function CompetitorGrid({ competitors }: CompetitorGridProps) {
-  const displayedCompetitors = competitors.slice(0, 8)
   const allCompetitors = competitors
+  const displayedCompetitors = competitors.slice(0, 5)
   
   const pieData = displayedCompetitors.map((competitor, index) => ({
     name: competitor.name,
@@ -33,9 +33,9 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
       className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100"
     >
       <div className="mb-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Competitive Landscape</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Competitive Intelligence</h2>
         <p className="text-gray-600">
-          Competitors mentioned alongside your brand in AI responses
+          AI-powered competitor analysis with positioning insights and actionable recommendations
         </p>
       </div>
 
@@ -116,14 +116,14 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
       </div>
 
       {/* Competitor Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {allCompetitors.map((competitor, index) => (
           <motion.div
             key={competitor.name}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 * index }}
-            className={`competitor-card p-4 border border-gray-200 rounded-xl hover:shadow-lg transition-all duration-300 group h-full ${index >= 8 ? 'hidden' : ''}`}
+            className="competitor-card p-6 border border-gray-200 rounded-xl hover:shadow-lg transition-all duration-300 group h-full"
           >
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-start space-x-3 flex-1 min-w-0">
@@ -181,6 +181,7 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
             </div>
 
             <div className="space-y-3">
+              {/* Share of Voice */}
               <div className="flex justify-between items-center">
                 <span className="text-sm text-gray-600">Share of Voice</span>
                 <span className="font-semibold text-gray-900">
@@ -198,27 +199,86 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pt-2">
+              {/* Key Intelligence - Simplified */}
+              <div className="space-y-2 pt-2 border-t border-gray-100">
+                {/* Position & Gap */}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Target className="w-4 h-4 text-blue-500" />
+                    <span className="text-sm font-medium text-gray-900">
+                      {competitor.intelligence.positioning}
+                    </span>
+                  </div>
+                  <div className={`px-2 py-1 rounded-full text-xs font-medium ${
+                    competitor.intelligence.competitiveGap === 'ahead' ? 'bg-red-100 text-red-700' :
+                    competitor.intelligence.competitiveGap === 'behind' ? 'bg-green-100 text-green-700' :
+                    'bg-yellow-100 text-yellow-700'
+                  }`}>
+                    {competitor.intelligence.competitiveGap === 'ahead' ? '⚠️ Ahead' :
+                     competitor.intelligence.competitiveGap === 'behind' ? '✅ Behind' :
+                     '➡️ Similar'}
+                  </div>
+                </div>
+
+                {/* Top Strength */}
+                {competitor.intelligence.strengths.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <Award className="w-4 h-4 text-orange-500" />
+                    <span className="text-sm text-gray-700">
+                      {competitor.intelligence.strengths[0]}
+                    </span>
+                  </div>
+                )}
+
+                {/* Context Tags - Compact */}
+                {(competitor.context.pricing > 0 || competitor.context.features > 0 || competitor.context.market > 0) && (
+                  <div className="flex items-center gap-2">
+                    <BarChart3 className="w-4 h-4 text-green-500 flex-shrink-0" />
+                    <div className="flex flex-wrap gap-1">
+                      {competitor.context.pricing > 0 && (
+                        <span className="bg-blue-100 text-blue-700 px-2 py-0.5 text-xs rounded">
+                          Pricing
+                        </span>
+                      )}
+                      {competitor.context.features > 0 && (
+                        <span className="bg-green-100 text-green-700 px-2 py-0.5 text-xs rounded">
+                          Features
+                        </span>
+                      )}
+                      {competitor.context.market > 0 && (
+                        <span className="bg-purple-100 text-purple-700 px-2 py-0.5 text-xs rounded">
+                          Market
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Basic Stats */}
+              <div className="grid grid-cols-2 gap-4 pt-2 border-t border-gray-100">
                 <div>
-                  <div className="text-sm text-gray-600">Mentions</div>
+                  <div className="text-xs text-gray-600">Mentions</div>
                   <div className="font-semibold text-gray-900">{competitor.mentions}</div>
                 </div>
                 <div>
-                  <div className="text-sm text-gray-600">Platforms</div>
+                  <div className="text-xs text-gray-600">Platforms</div>
                   <div className="font-semibold text-gray-900">{competitor.platforms.length}</div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-1 pt-2">
-                {competitor.platforms.map((platform) => (
-                  <span
-                    key={platform}
-                    className="px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded-full capitalize"
-                  >
-                    {platform.replace('_', ' ')}
-                  </span>
-                ))}
-              </div>
+              {/* Expandable Insight */}
+              <details className="group">
+                <summary className="flex items-center gap-2 cursor-pointer text-xs text-blue-600 hover:text-blue-800 font-medium">
+                  <Lightbulb className="w-4 h-4" />
+                  View Actionable Insight
+                </summary>
+                <div className="mt-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div className="text-xs text-blue-700 leading-relaxed">
+                    {competitor.intelligence.actionableInsight}
+                  </div>
+                </div>
+              </details>
             </div>
           </motion.div>
         ))}

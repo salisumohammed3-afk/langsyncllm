@@ -1,4 +1,4 @@
-import { Competitor } from './ai-analysis'
+import { Competitor, CompetitorContext, CompetitorIntelligence } from './ai-analysis'
 
 export function extractCompetitors(content: string, brandName: string): Competitor[] {
   const competitors: Competitor[] = []
@@ -48,10 +48,12 @@ export function extractCompetitors(content: string, brandName: string): Competit
     }
   })
   
-  // Convert to competitor objects
+  // Convert to competitor objects with intelligence
   foundCompetitors.forEach(name => {
     const mentions = countCompetitorMentions(content, name)
     const url = extractCompetitorUrl(content, name)
+    const context = analyzeCompetitorContext(content, name, brandName)
+    const intelligence = generateCompetitorIntelligence(content, name, brandName, context)
     
     competitors.push({
       name: formatCompanyName(name),
@@ -59,7 +61,9 @@ export function extractCompetitors(content: string, brandName: string): Competit
       mentions,
       platforms: [], // Will be set by the aggregation function
       shareOfVoice: 0, // Will be calculated by the aggregation function
-      favicon: url ? generateFaviconUrl(url) : undefined
+      favicon: url ? generateFaviconUrl(url) : undefined,
+      context,
+      intelligence
     })
   })
   
@@ -164,13 +168,18 @@ function extractFromStructuredSection(section: string, excludeBrand: string): Co
       }
       
       if (isValidUrl(url) && isRealCompanyDomain(url)) {
+        const context = analyzeCompetitorContext(section, name, excludeBrand)
+        const intelligence = generateCompetitorIntelligence(section, name, excludeBrand, context)
+        
         competitors.push({
           name: formatCompanyName(name),
           url: url,
           mentions: 1,
           platforms: [],
           shareOfVoice: 0,
-          favicon: generateFaviconUrl(url)
+          favicon: generateFaviconUrl(url),
+          context,
+          intelligence
         })
       }
     }
@@ -360,6 +369,280 @@ function generateFaviconUrl(url: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+function analyzeCompetitorContext(content: string, competitorName: string, brandName: string): CompetitorContext {
+  const text = content.toLowerCase()
+  const competitor = competitorName.toLowerCase()
+  const brand = brandName.toLowerCase()
+  
+  // Find contexts where competitor is mentioned
+  const mentions = []
+  let index = 0
+  
+  while ((index = text.indexOf(competitor, index)) !== -1) {
+    const start = Math.max(0, index - 150)
+    const end = Math.min(text.length, index + competitor.length + 150)
+    mentions.push(text.slice(start, end))
+    index += competitor.length
+  }
+  
+  const fullContext = mentions.join(' ')
+  
+  // Analyze different contexts
+  const context: CompetitorContext = {
+    pricing: countContextMentions(fullContext, [
+      /price|pricing|cost|expensive|cheap|affordable|subscription|plan|fee/g
+    ]),
+    features: countContextMentions(fullContext, [
+      /feature|functionality|capability|tool|integration|api|interface/g
+    ]),
+    market: countContextMentions(fullContext, [
+      /market|leader|share|position|dominant|established|popular|leading/g
+    ]),
+    alternatives: countContextMentions(fullContext, [
+      /alternative|instead|replacement|substitute|option|choice/g
+    ]),
+    comparison: countContextMentions(fullContext, [
+      /compared? to|versus|vs\.|better than|worse than|similar to/g
+    ])
+  }
+  
+  return context
+}
+
+function generateCompetitorIntelligence(
+  content: string, 
+  competitorName: string, 
+  brandName: string,
+  context: CompetitorContext
+): CompetitorIntelligence {
+  const text = content.toLowerCase()
+  const competitor = competitorName.toLowerCase()
+  const brand = brandName.toLowerCase()
+  
+  // Extract competitor context sections
+  const competitorSections = []
+  let index = 0
+  
+  while ((index = text.indexOf(competitor, index)) !== -1) {
+    const start = Math.max(0, index - 200)
+    const end = Math.min(text.length, index + competitor.length + 200)
+    competitorSections.push(content.slice(start, end)) // Use original case for better analysis
+    index += competitor.length
+  }
+  
+  const fullContext = competitorSections.join(' ')
+  
+  // Determine strengths based on context
+  const strengths: string[] = []
+  if (context.pricing > context.features) {
+    strengths.push(detectPricingStrength(fullContext, competitor))
+  }
+  if (context.features >= context.pricing) {
+    strengths.push(detectFeatureStrength(fullContext, competitor))
+  }
+  if (context.market > 1) {
+    strengths.push(detectMarketStrength(fullContext, competitor))
+  }
+  
+  // Determine positioning relative to your brand
+  const positioning = determineCompetitivePositioning(fullContext, competitor, brand)
+  
+  // Analyze sentiment of competitor mentions
+  const mentionSentiment = analyzeCompetitorSentiment(fullContext, competitor)
+  
+  // Determine competitive gap
+  const competitiveGap = determineCompetitiveGap(fullContext, competitor, brand, context)
+  
+  // Generate actionable insight
+  const actionableInsight = generateActionableInsight(
+    competitorName, 
+    brandName,
+    strengths, 
+    positioning, 
+    context,
+    competitiveGap
+  )
+  
+  return {
+    strengths: strengths.filter(s => s.length > 0).slice(0, 3), // Top 3 strengths
+    positioning,
+    mentionSentiment,
+    competitiveGap,
+    actionableInsight
+  }
+}
+
+function countContextMentions(text: string, patterns: RegExp[]): number {
+  return patterns.reduce((count, pattern) => {
+    const matches = text.match(pattern)
+    return count + (matches ? matches.length : 0)
+  }, 0)
+}
+
+function detectPricingStrength(context: string, competitor: string): string {
+  const lowerContext = context.toLowerCase()
+  
+  if (lowerContext.includes('expensive') || lowerContext.includes('premium')) {
+    return 'Premium pricing'
+  }
+  if (lowerContext.includes('affordable') || lowerContext.includes('cheap') || lowerContext.includes('budget')) {
+    return 'Cost-effective pricing'
+  }
+  if (lowerContext.includes('flexible') || lowerContext.includes('scalable')) {
+    return 'Flexible pricing'
+  }
+  
+  return 'Competitive pricing'
+}
+
+function detectFeatureStrength(context: string, competitor: string): string {
+  const lowerContext = context.toLowerCase()
+  
+  if (lowerContext.includes('advanced') || lowerContext.includes('sophisticated')) {
+    return 'Advanced features'
+  }
+  if (lowerContext.includes('simple') || lowerContext.includes('easy') || lowerContext.includes('intuitive')) {
+    return 'User-friendly interface'
+  }
+  if (lowerContext.includes('integration') || lowerContext.includes('api')) {
+    return 'Strong integrations'
+  }
+  if (lowerContext.includes('comprehensive') || lowerContext.includes('complete')) {
+    return 'Comprehensive solution'
+  }
+  
+  return 'Core functionality'
+}
+
+function detectMarketStrength(context: string, competitor: string): string {
+  const lowerContext = context.toLowerCase()
+  
+  if (lowerContext.includes('leader') || lowerContext.includes('dominant')) {
+    return 'Market leader'
+  }
+  if (lowerContext.includes('established') || lowerContext.includes('trusted')) {
+    return 'Established player'
+  }
+  if (lowerContext.includes('popular') || lowerContext.includes('widely used')) {
+    return 'Popular choice'
+  }
+  
+  return 'Market presence'
+}
+
+function determineCompetitivePositioning(context: string, competitor: string, brand: string): string {
+  const lowerContext = context.toLowerCase()
+  
+  // Look for positioning indicators
+  if (lowerContext.includes('enterprise') || lowerContext.includes('large business')) {
+    return 'Enterprise-focused'
+  }
+  if (lowerContext.includes('small business') || lowerContext.includes('startup')) {
+    return 'SMB-focused'
+  }
+  if (lowerContext.includes('premium') || lowerContext.includes('high-end')) {
+    return 'Premium market'
+  }
+  if (lowerContext.includes('budget') || lowerContext.includes('affordable')) {
+    return 'Budget-friendly'
+  }
+  if (lowerContext.includes('niche') || lowerContext.includes('specialized')) {
+    return 'Specialized solution'
+  }
+  
+  return 'Direct competitor'
+}
+
+function analyzeCompetitorSentiment(context: string, competitor: string): 'positive' | 'neutral' | 'negative' {
+  const lowerContext = context.toLowerCase()
+  
+  const positiveWords = ['better', 'superior', 'excellent', 'leading', 'best', 'strong', 'good', 'reliable']
+  const negativeWords = ['worse', 'inferior', 'weak', 'limited', 'lacking', 'poor', 'expensive', 'complicated']
+  
+  const positiveCount = positiveWords.filter(word => lowerContext.includes(word)).length
+  const negativeCount = negativeWords.filter(word => lowerContext.includes(word)).length
+  
+  if (positiveCount > negativeCount + 1) return 'positive'
+  if (negativeCount > positiveCount + 1) return 'negative'
+  return 'neutral'
+}
+
+function determineCompetitiveGap(
+  context: string, 
+  competitor: string, 
+  brand: string,
+  competitorContext: CompetitorContext
+): 'ahead' | 'similar' | 'behind' {
+  const lowerContext = context.toLowerCase()
+  
+  // Look for direct comparison indicators
+  if (lowerContext.includes(`${competitor} is better`) || 
+      lowerContext.includes(`${competitor} outperforms`) ||
+      lowerContext.includes(`${competitor} leads`)) {
+    return 'ahead'
+  }
+  
+  if (lowerContext.includes(`${brand} is better`) || 
+      lowerContext.includes(`${brand} outperforms`) ||
+      lowerContext.includes(`${brand} leads`)) {
+    return 'behind'
+  }
+  
+  // Analyze context strength - if competitor has strong market presence, likely ahead
+  if (competitorContext.market > 2 && competitorContext.features > 1) {
+    return 'ahead'
+  }
+  
+  // If only mentioned as alternative with low context, likely behind
+  if (competitorContext.alternatives > competitorContext.features && competitorContext.market === 0) {
+    return 'behind'
+  }
+  
+  return 'similar'
+}
+
+function generateActionableInsight(
+  competitorName: string,
+  brandName: string,
+  strengths: string[],
+  positioning: string,
+  context: CompetitorContext,
+  competitiveGap: 'ahead' | 'similar' | 'behind'
+): string {
+  const topStrength = strengths[0] || 'core features'
+  
+  // Pricing-focused insights
+  if (context.pricing > context.features && context.pricing > context.market) {
+    if (competitiveGap === 'ahead') {
+      return `${competitorName} is positioned as a pricing leader. Consider highlighting your unique value proposition beyond price.`
+    } else {
+      return `${competitorName} competes on pricing. Opportunity to emphasize superior features or customer value.`
+    }
+  }
+  
+  // Feature-focused insights
+  if (context.features >= context.pricing && context.features > context.market) {
+    if (competitiveGap === 'ahead') {
+      return `${competitorName} is recognized for ${topStrength}. Focus on differentiating your feature set or improving user experience.`
+    } else {
+      return `${competitorName} competes on features. Opportunity to showcase your advanced capabilities.`
+    }
+  }
+  
+  // Market positioning insights
+  if (context.market > context.features && context.market > context.pricing) {
+    return `${competitorName} has strong market presence. Focus on thought leadership and unique market positioning.`
+  }
+  
+  // Alternative/replacement context
+  if (context.alternatives > 2) {
+    return `${competitorName} is often mentioned as an alternative. Opportunity to create direct comparison content highlighting your advantages.`
+  }
+  
+  // Default insight
+  return `${competitorName} is a ${positioning.toLowerCase()} competitor. Consider creating targeted content that addresses their key strengths.`
 }
 
 function escapeRegExp(string: string): string {
