@@ -30,6 +30,19 @@ export function BrandAnalysisForm() {
       return
     }
 
+    if (!websiteUrl.trim()) {
+      setError('Please enter a website URL')
+      return
+    }
+
+    // Basic URL validation
+    try {
+      new URL(websiteUrl.trim())
+    } catch {
+      setError('Please enter a valid website URL (e.g., https://example.com)')
+      return
+    }
+
     setIsAnalyzing(true)
     setError(null)
     setAnalysisData(null)
@@ -42,7 +55,7 @@ export function BrandAnalysisForm() {
         },
         body: JSON.stringify({
           brandName: brandName.trim(),
-          websiteUrl: websiteUrl.trim() || undefined,
+          websiteUrl: websiteUrl.trim(),
         }),
       })
 
@@ -130,7 +143,7 @@ export function BrandAnalysisForm() {
 
         <div>
           <label htmlFor="websiteUrl" className="block text-sm font-medium text-gray-700 mb-2">
-            Website URL (Optional)
+            Website URL
           </label>
           <div className="relative">
             <Globe className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
@@ -141,10 +154,11 @@ export function BrandAnalysisForm() {
               onChange={(e) => setWebsiteUrl(e.target.value)}
               placeholder="https://example.com"
               className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+              required
             />
           </div>
           <p className="text-sm text-gray-500 mt-1">
-            Adding your website helps us provide more accurate competitor analysis
+            Your website URL is required for accurate competitor analysis and brand visibility scoring
           </p>
         </div>
 
@@ -160,7 +174,7 @@ export function BrandAnalysisForm() {
 
         <motion.button
           type="submit"
-          disabled={!brandName.trim()}
+          disabled={!brandName.trim() || !websiteUrl.trim()}
           className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white py-4 px-6 rounded-lg font-semibold text-lg hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}

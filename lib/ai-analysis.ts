@@ -66,7 +66,7 @@ export interface AnalysisResults {
 
 export async function analyzeAIPlatforms(
   brandName: string, 
-  websiteUrl?: string
+  websiteUrl: string
 ): Promise<AnalysisResults> {
   const platforms = ['chatgpt', 'perplexity', 'google_ai', 'deepseek', 'claude'] as const
   const query = generateAnalysisQuery(brandName, websiteUrl)
@@ -135,8 +135,8 @@ export async function analyzeAIPlatforms(
   }
 }
 
-function generateAnalysisQuery(brandName: string, websiteUrl?: string): string {
-  return `Provide a structured brand visibility and competitive analysis for ${brandName}${websiteUrl ? ` (${websiteUrl})` : ''}. The output should include the following sections:
+function generateAnalysisQuery(brandName: string, websiteUrl: string): string {
+  return `Provide a structured brand visibility and competitive analysis for ${brandName} (${websiteUrl}). The output should include the following sections:
 
 **Analysis**: A detailed overview of how the brand is represented, including visibility across LLM engines, sentiment, and positioning within its industry. Include commentary on services, strengths, weaknesses, and market perception.
 

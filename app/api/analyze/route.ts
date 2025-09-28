@@ -14,6 +14,23 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    if (!websiteUrl) {
+      return NextResponse.json(
+        { error: 'Website URL is required' },
+        { status: 400 }
+      )
+    }
+
+    // Validate URL format
+    try {
+      new URL(websiteUrl)
+    } catch {
+      return NextResponse.json(
+        { error: 'Please provide a valid website URL' },
+        { status: 400 }
+      )
+    }
+
     // Check if API credentials are configured
     const hasOpenRouterCredentials = process.env.OPENROUTER_API_KEY
     const hasOpenAICredentials = process.env.OPENAI_API_KEY
