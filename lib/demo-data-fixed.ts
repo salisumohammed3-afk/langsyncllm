@@ -1,5 +1,39 @@
-import { AnalysisResults, PlatformResult } from './ai-analysis'
+import { AnalysisResults, PlatformResult, Competitor } from './ai-analysis'
 import { AIInsights } from './openai'
+
+// Helper function to create demo competitors with full intelligence
+function createDemoCompetitor(name: string, url: string, visibilityScore: number, mentions: number, platforms: string[]): Competitor {
+  return {
+    name,
+    url,
+    mentions,
+    platforms,
+    shareOfVoice: Math.round((mentions / 10) * 25), // Demo calculation
+    visibilityScore,
+    favicon: `https://www.google.com/s2/favicons?domain=${new URL(url).hostname}&sz=32`,
+    context: {
+      pricing: Math.floor(Math.random() * 3),
+      features: Math.floor(Math.random() * 4) + 1,
+      market: Math.floor(Math.random() * 3),
+      alternatives: Math.floor(Math.random() * 2),
+      comparison: Math.floor(Math.random() * 2)
+    },
+    intelligence: {
+      strengths: [
+        name.includes('Microsoft') ? 'Enterprise integration' :
+        name.includes('Google') ? 'AI capabilities' :
+        name.includes('Apple') ? 'User experience' :
+        name.includes('Salesforce') ? 'CRM leadership' :
+        name.includes('HubSpot') ? 'Inbound marketing' :
+        'Core functionality'
+      ],
+      positioning: name.includes('Microsoft') || name.includes('Google') ? 'Enterprise-focused' : 'Direct competitor',
+      mentionSentiment: 'positive',
+      competitiveGap: visibilityScore > 60 ? 'ahead' : visibilityScore > 40 ? 'similar' : 'behind',
+      actionableInsight: `${name} is a strong competitor. Focus on differentiating your unique value proposition.`
+    }
+  }
+}
 
 export function generateDemoData(brandName: string): { results: AnalysisResults; insights: AIInsights } {
   const platforms: PlatformResult[] = [
@@ -27,9 +61,9 @@ export function generateDemoData(brandName: string): { results: AnalysisResults;
         }
       },
       competitors: [
-        { name: 'Microsoft', url: 'https://microsoft.com', mentions: 3, platforms: ['chatgpt'], shareOfVoice: 25, favicon: 'https://www.google.com/s2/favicons?domain=microsoft.com&sz=32' },
-        { name: 'Google', url: 'https://google.com', mentions: 2, platforms: ['chatgpt'], shareOfVoice: 17, favicon: 'https://www.google.com/s2/favicons?domain=google.com&sz=32' },
-        { name: 'Apple', url: 'https://apple.com', mentions: 2, platforms: ['chatgpt'], shareOfVoice: 17, favicon: 'https://www.google.com/s2/favicons?domain=apple.com&sz=32' }
+        createDemoCompetitor('Microsoft', 'https://microsoft.com', 85, 3, ['chatgpt']),
+        createDemoCompetitor('Google', 'https://google.com', 78, 2, ['chatgpt']),
+        createDemoCompetitor('Apple', 'https://apple.com', 72, 2, ['chatgpt'])
       ]
     },
     {
@@ -56,9 +90,9 @@ export function generateDemoData(brandName: string): { results: AnalysisResults;
         }
       },
       competitors: [
-        { name: 'Salesforce', url: 'https://salesforce.com', mentions: 4, platforms: ['perplexity'], shareOfVoice: 33, favicon: 'https://www.google.com/s2/favicons?domain=salesforce.com&sz=32' },
-        { name: 'HubSpot', url: 'https://hubspot.com', mentions: 3, platforms: ['perplexity'], shareOfVoice: 25, favicon: 'https://www.google.com/s2/favicons?domain=hubspot.com&sz=32' },
-        { name: 'Slack', url: 'https://slack.com', mentions: 2, platforms: ['perplexity'], shareOfVoice: 17, favicon: 'https://www.google.com/s2/favicons?domain=slack.com&sz=32' }
+        createDemoCompetitor('Salesforce', 'https://salesforce.com', 88, 4, ['perplexity']),
+        createDemoCompetitor('HubSpot', 'https://hubspot.com', 82, 3, ['perplexity']),
+        createDemoCompetitor('Slack', 'https://slack.com', 65, 2, ['perplexity'])
       ]
     },
     {
@@ -85,9 +119,9 @@ export function generateDemoData(brandName: string): { results: AnalysisResults;
         }
       },
       competitors: [
-        { name: 'Zoom', url: 'https://zoom.us', mentions: 2, platforms: ['google_ai'], shareOfVoice: 22, favicon: 'https://www.google.com/s2/favicons?domain=zoom.us&sz=32' },
-        { name: 'Asana', url: 'https://asana.com', mentions: 2, platforms: ['google_ai'], shareOfVoice: 22, favicon: 'https://www.google.com/s2/favicons?domain=asana.com&sz=32' },
-        { name: 'Notion', url: 'https://notion.so', mentions: 1, platforms: ['google_ai'], shareOfVoice: 11, favicon: 'https://www.google.com/s2/favicons?domain=notion.so&sz=32' }
+        createDemoCompetitor('Zoom', 'https://zoom.us', 75, 2, ['google_ai']),
+        createDemoCompetitor('Asana', 'https://asana.com', 68, 2, ['google_ai']),
+        createDemoCompetitor('Notion', 'https://notion.so', 58, 1, ['google_ai'])
       ]
     },
     {
