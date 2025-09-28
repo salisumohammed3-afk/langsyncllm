@@ -1,4 +1,5 @@
 import { Competitor, CompetitorContext, CompetitorIntelligence } from './ai-analysis'
+import { calculateVisibilityScore } from './scoring'
 
 export function extractCompetitors(content: string, brandName: string): Competitor[] {
   const competitors: Competitor[] = []
@@ -48,19 +49,23 @@ export function extractCompetitors(content: string, brandName: string): Competit
     }
   })
   
-  // Convert to competitor objects with intelligence
+  // Convert to competitor objects with intelligence and full visibility scoring
   foundCompetitors.forEach(name => {
     const mentions = countCompetitorMentions(content, name)
     const url = extractCompetitorUrl(content, name)
     const context = analyzeCompetitorContext(content, name, brandName)
-    const intelligence = generateCompetitorIntelligence(content, name, brandName, context)
+    
+    // Calculate full visibility score for competitor (same as main brand)
+    const visibilityScore = calculateVisibilityScore(content, name, url)
+    const intelligence = generateCompetitorIntelligence(content, name, brandName, context, visibilityScore.totalScore)
     
     competitors.push({
       name: formatCompanyName(name),
       url,
       mentions,
       platforms: [], // Will be set by the aggregation function
-      shareOfVoice: 0, // Will be calculated by the aggregation function
+      shareOfVoice: 0, // Keep for backward compatibility, will be calculated by aggregation
+      visibilityScore: visibilityScore.totalScore, // NEW: Full comprehensive scoring
       favicon: url ? generateFaviconUrl(url) : undefined,
       context,
       intelligence
@@ -112,7 +117,12 @@ function extractCompanyNames(text: string, excludeBrand: string): string[] {
     // Extract potential company name
     const companyName = extractSingleCompanyName(cleaned)
     if (companyName && isValidCompanyName(companyName)) {
-      names.push(companyName)
+      // Additional check: must look like an actual company name
+      if (looksLikeCompanyName(companyName)) {
+        names.push(companyName)
+      } else {
+        console.log(`Filtered out non-company term: "${companyName}"`)
+      }
     }
   })
   
@@ -169,7 +179,10 @@ function extractFromStructuredSection(section: string, excludeBrand: string): Co
       
       if (isValidUrl(url) && isRealCompanyDomain(url)) {
         const context = analyzeCompetitorContext(section, name, excludeBrand)
-        const intelligence = generateCompetitorIntelligence(section, name, excludeBrand, context)
+        
+        // Calculate full visibility score for structured competitor
+        const visibilityScore = calculateVisibilityScore(section, name, url)
+        const intelligence = generateCompetitorIntelligence(section, name, excludeBrand, context, visibilityScore.totalScore)
         
         competitors.push({
           name: formatCompanyName(name),
@@ -177,6 +190,7 @@ function extractFromStructuredSection(section: string, excludeBrand: string): Co
           mentions: 1,
           platforms: [],
           shareOfVoice: 0,
+          visibilityScore: visibilityScore.totalScore, // NEW: Full comprehensive scoring
           favicon: generateFaviconUrl(url),
           context,
           intelligence
@@ -262,19 +276,57 @@ function extractSingleCompanyName(text: string): string | null {
   return cleaned
 }
 
+function looksLikeCompanyName(name: string): boolean {
+  const lowerName = name.toLowerCase()
+  
+  // Common company name patterns (positive indicators)
+  const companyPatterns = [
+    /\b\w+(ly|er|ly|io|ai|tech|soft|ware|sys|corp|inc|ltd|lab|hub|kit|bot|app|zoom|mail|send|get|mail|list)\b/i,
+    /^[A-Z][a-z]+([A-Z][a-z]+)+/, // CamelCase like MailChimp, HubSpot
+    /\b\w+\s+(mail|email|send|kit|hub|spot|desk|crm|chat|bot|io|ai|tech)\b/i
+  ]
+  
+  // Check if it matches common company patterns
+  const hasCompanyPattern = companyPatterns.some(pattern => pattern.test(name))
+  
+  // Must be a proper noun (starts with capital) or have company indicators
+  const isProperNoun = /^[A-Z]/.test(name)
+  const hasCompanyTerms = /\b(mail|send|chat|desk|hub|spot|kit|crm|tech|soft|app|zoom|get|list)\b/i.test(name)
+  
+  return hasCompanyPattern || (isProperNoun && hasCompanyTerms)
+}
+
 function isValidCompanyName(name: string): boolean {
-  // Simple blacklist of obvious invalid terms
+  // Comprehensive blacklist of invalid terms
   const invalidTerms = [
+    // Generic business terms
     'official', 'website', 'share', 'voice', 'estimated', 'justification', 
     'brand', 'visibility', 'percentage', 'analysis', 'summary', 'overview', 
     'report', 'identified', 'competitor', 'market', 'industry', 'platform',
-    'service', 'solution', 'tool', 'feature', 'option', 'alternative'
+    'service', 'solution', 'tool', 'feature', 'option', 'alternative',
+    
+    // Abstract concepts that aren't companies
+    'reasoning', 'logic', 'approach', 'method', 'strategy', 'concept',
+    'framework', 'model', 'system', 'process', 'workflow', 'mechanism',
+    'technique', 'principle', 'theory', 'practice', 'standard', 'protocol',
+    
+    // Generic descriptors
+    'popular', 'leading', 'top', 'main', 'key', 'major', 'primary', 'best',
+    'common', 'standard', 'basic', 'advanced', 'simple', 'complex', 'custom',
+    
+    // Technology/software terms that aren't company names
+    'software', 'application', 'program', 'code', 'script', 'algorithm',
+    'database', 'server', 'client', 'interface', 'api', 'sdk', 'library',
+    
+    // Business process terms
+    'integration', 'implementation', 'deployment', 'configuration', 'setup',
+    'installation', 'maintenance', 'support', 'documentation', 'training'
   ]
   
   const lowerName = name.toLowerCase().trim()
   
-  // Must have reasonable length
-  if (lowerName.length < 2 || lowerName.length > 50) {
+  // Must have reasonable length (company names are typically 2-30 chars for display)
+  if (lowerName.length < 2 || lowerName.length > 30) {
     return false
   }
   
@@ -288,15 +340,41 @@ function isValidCompanyName(name: string): boolean {
     return false
   }
   
+  // Skip single generic words
+  if (!lowerName.includes(' ') && lowerName.length < 4) {
+    return false
+  }
+  
   // Skip if it's an exact match for invalid terms
   if (invalidTerms.includes(lowerName)) {
     return false
   }
   
-  // Skip if it's mostly invalid terms
+  // Skip if any word is a single letter (except common abbreviations)
   const words = lowerName.split(/\s+/)
+  const singleLetterWords = words.filter(word => word.length === 1 && !['a', 'i'].includes(word))
+  if (singleLetterWords.length > 0) {
+    return false
+  }
+  
+  // Skip if it's mostly invalid terms (stricter threshold)
   const invalidWordCount = words.filter(word => invalidTerms.includes(word)).length
-  if (invalidWordCount > words.length / 2) {
+  if (invalidWordCount > 0 && words.length <= 2) { // If 2 or fewer words and any are invalid
+    return false
+  }
+  if (invalidWordCount > words.length / 3) { // If more than 1/3 words are invalid
+    return false
+  }
+  
+  // Skip if it looks like a generic description
+  const genericPatterns = [
+    /^the\s+/i,                    // "the something"
+    /\s+(process|method|way)$/i,   // "something process/method/way"
+    /^(this|that|these|those)\s+/i, // "this/that something"
+    /^(some|any|all|most)\s+/i,    // "some/any/all/most something"
+  ]
+  
+  if (genericPatterns.some(pattern => pattern.test(name))) {
     return false
   }
   
@@ -415,7 +493,9 @@ function generateCompetitorIntelligence(
   content: string, 
   competitorName: string, 
   brandName: string,
-  context: CompetitorContext
+  context: CompetitorContext,
+  competitorVisibilityScore?: number,
+  mainBrandVisibilityScore?: number
 ): CompetitorIntelligence {
   const text = content.toLowerCase()
   const competitor = competitorName.toLowerCase()
@@ -452,8 +532,15 @@ function generateCompetitorIntelligence(
   // Analyze sentiment of competitor mentions
   const mentionSentiment = analyzeCompetitorSentiment(fullContext, competitor)
   
-  // Determine competitive gap
-  const competitiveGap = determineCompetitiveGap(fullContext, competitor, brand, context)
+  // Determine competitive gap (use visibility scores if available, otherwise fallback to context analysis)
+  const competitiveGap = determineCompetitiveGap(
+    fullContext, 
+    competitor, 
+    brand, 
+    context, 
+    competitorVisibilityScore, 
+    mainBrandVisibilityScore
+  )
   
   // Generate actionable insight
   const actionableInsight = generateActionableInsight(
@@ -573,8 +660,19 @@ function determineCompetitiveGap(
   context: string, 
   competitor: string, 
   brand: string,
-  competitorContext: CompetitorContext
+  competitorContext: CompetitorContext,
+  competitorVisibilityScore?: number,
+  mainBrandVisibilityScore?: number
 ): 'ahead' | 'similar' | 'behind' {
+  // If we have visibility scores, use them for more accurate comparison
+  if (competitorVisibilityScore !== undefined && mainBrandVisibilityScore !== undefined) {
+    const scoreDiff = competitorVisibilityScore - mainBrandVisibilityScore
+    
+    if (scoreDiff >= 15) return 'ahead'        // Competitor significantly ahead
+    if (scoreDiff <= -15) return 'behind'      // Main brand significantly ahead
+    return 'similar'                           // Within similar range
+  }
+  
   const lowerContext = context.toLowerCase()
   
   // Look for direct comparison indicators

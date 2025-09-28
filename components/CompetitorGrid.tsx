@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ExternalLink, TrendingUp, Users, Globe, Target, Lightbulb, BarChart3, Award } from 'lucide-react'
 import { Competitor } from '@/lib/ai-analysis'
@@ -14,12 +15,15 @@ interface CompetitorGridProps {
 const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#6b7280', '#ec4899', '#14b8a6']
 
 export function CompetitorGrid({ competitors }: CompetitorGridProps) {
-  const allCompetitors = competitors
-  const displayedCompetitors = competitors.slice(0, 5)
+  const [showAll, setShowAll] = useState(false)
   
-  const pieData = displayedCompetitors.map((competitor, index) => ({
+  const allCompetitors = competitors
+  const displayedCompetitors = showAll ? competitors : competitors.slice(0, 6)
+  
+  // Use visibility scores for pie chart (more meaningful than share of voice)
+  const pieData = displayedCompetitors.slice(0, 5).map((competitor, index) => ({
     name: competitor.name,
-    value: competitor.shareOfVoice,
+    value: competitor.visibilityScore,
     color: COLORS[index % COLORS.length]
   }))
 
@@ -40,9 +44,9 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-        {/* Share of Voice Chart */}
+        {/* Visibility Score Chart */}
         <div className="lg:col-span-1">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Share of Voice</h3>
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Visibility Scores</h3>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -117,7 +121,7 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
 
       {/* Competitor Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {allCompetitors.map((competitor, index) => (
+        {displayedCompetitors.map((competitor, index) => (
           <motion.div
             key={competitor.name}
             initial={{ opacity: 0, y: 20 }}
@@ -181,22 +185,30 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
             </div>
 
             <div className="space-y-3">
-              {/* Share of Voice */}
+              {/* Visibility Score - Primary Metric */}
               <div className="flex justify-between items-center">
-                <span className="text-sm text-gray-600">Share of Voice</span>
-                <span className="font-semibold text-gray-900">
-                  {competitor.shareOfVoice}%
+                <span className="text-sm text-gray-600">Visibility Score</span>
+                <span className="font-bold text-lg text-gray-900">
+                  {competitor.visibilityScore}/100
                 </span>
               </div>
               
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="w-full bg-gray-200 rounded-full h-3">
                 <motion.div
-                  className="h-2 rounded-full"
+                  className="h-3 rounded-full"
                   style={{ backgroundColor: COLORS[index % COLORS.length] }}
                   initial={{ width: 0 }}
-                  animate={{ width: `${competitor.shareOfVoice}%` }}
+                  animate={{ width: `${competitor.visibilityScore}%` }}
                   transition={{ duration: 1, delay: 0.5 + (0.1 * index) }}
                 />
+              </div>
+
+              {/* Share of Voice - Secondary Metric */}
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-gray-500">Share of Voice</span>
+                <span className="text-gray-700">
+                  {competitor.shareOfVoice}%
+                </span>
               </div>
 
               {/* Key Intelligence - Simplified */}
@@ -284,20 +296,13 @@ export function CompetitorGrid({ competitors }: CompetitorGridProps) {
         ))}
       </div>
 
-      {competitors.length > 8 && (
-        <div className="mt-6 text-center">
+      {competitors.length > 6 && (
+        <div className="mt-8 text-center">
           <button 
-            onClick={() => {
-              // Expand to show all competitors
-              const hiddenCards = document.querySelectorAll('.competitor-card.hidden')
-              hiddenCards.forEach(card => card.classList.remove('hidden'))
-              // Hide the button
-              const button = document.querySelector('.view-all-button') as HTMLElement
-              if (button) button.style.display = 'none'
-            }}
-            className="view-all-button px-6 py-2 text-blue-600 border border-blue-600 rounded-lg hover:bg-blue-50 transition-colors"
+            onClick={() => setShowAll(!showAll)}
+            className="px-6 py-3 text-blue-600 border border-blue-600 rounded-lg hover:bg-blue-50 transition-colors font-medium"
           >
-            View All {competitors.length} Competitors
+            {showAll ? 'Show Less' : `View All ${competitors.length} Competitors`}
           </button>
         </div>
       )}

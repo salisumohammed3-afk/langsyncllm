@@ -49,9 +49,10 @@ export interface Competitor {
   url?: string
   mentions: number
   platforms: string[]
-  shareOfVoice: number
+  shareOfVoice: number // Keep for backward compatibility, will be deprecated
+  visibilityScore: number // NEW: Full visibility score 0-100 like main brand
   favicon?: string
-  // NEW: Intelligence features
+  // Intelligence features
   context: CompetitorContext
   intelligence: CompetitorIntelligence
 }
@@ -195,6 +196,9 @@ function aggregateCompetitors(platformResults: PlatformResult[], brandName: stri
         existing.context.alternatives += competitor.context.alternatives
         existing.context.comparison += competitor.context.comparison
         
+        // Merge visibility scores - take the highest as it represents best visibility across platforms
+        existing.visibilityScore = Math.max(existing.visibilityScore, competitor.visibilityScore)
+        
         // Update intelligence based on merged data - use the most comprehensive one
         if (competitor.intelligence.strengths.length > existing.intelligence.strengths.length) {
           existing.intelligence = competitor.intelligence
@@ -220,34 +224,65 @@ function aggregateCompetitors(platformResults: PlatformResult[], brandName: stri
   
   const topTotalMentions = topCompetitors.reduce((sum, comp) => sum + comp.mentions, 0)
   
-  // Calculate share of voice with boosts for multi-platform presence
+  // First pass: Calculate base shares without boosts
+  const baseShares: { [key: string]: number } = {}
   competitors.forEach((competitor) => {
-    let baseMentions = competitor.mentions
-    
-    // Boost for appearing on multiple platforms
-    const platformBoost = Math.max(1, competitor.platforms.length * 0.2)
-    const adjustedMentions = baseMentions * platformBoost
-    
-    // Calculate share of voice based on top competitors pool
     if (topTotalMentions > 0 && topCompetitors.some(top => top.name === competitor.name)) {
-      competitor.shareOfVoice = Math.round((adjustedMentions / topTotalMentions) * 100)
-      
-      // Apply minimum thresholds to avoid very low scores
-      if (competitor.mentions >= 5) {
-        competitor.shareOfVoice = Math.max(competitor.shareOfVoice, 15) // Min 15% for high-mention competitors
-      } else if (competitor.mentions >= 3) {
-        competitor.shareOfVoice = Math.max(competitor.shareOfVoice, 10) // Min 10% for medium-mention competitors
-      } else if (competitor.mentions >= 2) {
-        competitor.shareOfVoice = Math.max(competitor.shareOfVoice, 5) // Min 5% for low-mention competitors
-      }
-      
-      // Cap at reasonable maximum
-      competitor.shareOfVoice = Math.min(competitor.shareOfVoice, 40)
+      baseShares[competitor.name] = (competitor.mentions / topTotalMentions) * 100
     } else {
-      // For competitors not in top pool, give them a small share
-      competitor.shareOfVoice = Math.min(5, Math.round((competitor.mentions / Math.max(topTotalMentions, 10)) * 100))
+      baseShares[competitor.name] = (competitor.mentions / Math.max(topTotalMentions, 10)) * 100
     }
   })
   
-  return competitors.sort((a, b) => b.mentions - a.mentions)
+  // Apply minimums and caps, then normalize to ensure total doesn't exceed 100%
+  const targetShares: { [key: string]: number } = {}
+  competitors.forEach((competitor) => {
+    let share = baseShares[competitor.name]
+    
+    // Apply minimum thresholds
+    if (competitor.mentions >= 5) {
+      share = Math.max(share, 12) // Min 12% for high-mention competitors
+    } else if (competitor.mentions >= 3) {
+      share = Math.max(share, 8) // Min 8% for medium-mention competitors  
+    } else if (competitor.mentions >= 2) {
+      share = Math.max(share, 5) // Min 5% for low-mention competitors
+    }
+    
+    // Cap individual shares
+    share = Math.min(share, 35) // Max 35% for any single competitor
+    
+    targetShares[competitor.name] = share
+  })
+  
+  // Normalize shares to ensure total ≤ 100% (with some room for "Others")
+  const totalTargetShare = Object.values(targetShares).reduce((sum, share) => sum + share, 0)
+  const maxAllowedTotal = 85 // Leave 15% for "Others" and realism
+  
+  if (totalTargetShare > maxAllowedTotal) {
+    const scaleFactor = maxAllowedTotal / totalTargetShare
+    Object.keys(targetShares).forEach(name => {
+      targetShares[name] = targetShares[name] * scaleFactor
+    })
+  }
+  
+  // Apply platform boost AFTER normalization (small boost only)
+  competitors.forEach((competitor) => {
+    let finalShare = targetShares[competitor.name] || 0
+    
+    // Small boost for multi-platform presence (max 20% boost)
+    if (competitor.platforms.length > 1) {
+      const platformBoost = 1 + (Math.min(competitor.platforms.length - 1, 3) * 0.05) // Max 15% boost
+      finalShare = Math.min(finalShare * platformBoost, 40) // Still cap at 40%
+    }
+    
+    competitor.shareOfVoice = Math.round(Math.max(finalShare, 1)) // Minimum 1%
+  })
+  
+  // Sort by visibility score (primary) then by mentions (secondary)
+  return competitors.sort((a, b) => {
+    if (b.visibilityScore !== a.visibilityScore) {
+      return b.visibilityScore - a.visibilityScore
+    }
+    return b.mentions - a.mentions
+  })
 }
