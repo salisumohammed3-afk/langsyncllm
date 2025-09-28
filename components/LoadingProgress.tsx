@@ -9,11 +9,11 @@ interface LoadingProgressProps {
 }
 
 const platforms = [
-  { id: 'chatgpt', name: 'ChatGPT', logo: '/ailogos/ChatGPT-Logo.svg.png' },
-  { id: 'perplexity', name: 'Perplexity', logo: '/ailogos/perplexity-ai-icon.webp' },
-  { id: 'google_ai', name: 'Google AI', logo: '/ailogos/Google_AI_2018_29.webp' },
-  { id: 'deepseek', name: 'DeepSeek', logo: '/ailogos/deepseek-ai-icon-logo-png_seeklogo-611473.png' },
-  { id: 'claude', name: 'Claude', logo: '/ailogos/Claude_AI_symbol.svg.png' },
+  { id: 'chatgpt', name: 'ChatGPT', logo: '/AILogos/ChatGPT-Logo.svg.png' },
+  { id: 'perplexity', name: 'Perplexity', logo: '/AILogos/perplexity-ai-icon.webp' },
+  { id: 'google_ai', name: 'Google AI', logo: '/AILogos/Google_AI_2018_29.webp' },
+  { id: 'deepseek', name: 'DeepSeek', logo: '/AILogos/deepseek-ai-icon-logo-png_seeklogo-611473.png' },
+  { id: 'claude', name: 'Claude', logo: '/AILogos/Claude_AI_symbol.svg.png' },
 ]
 
 export function LoadingProgress({ brandName }: LoadingProgressProps) {

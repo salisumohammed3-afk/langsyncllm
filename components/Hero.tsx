@@ -31,7 +31,7 @@ export function Hero() {
               transition={{ delay: 0.2 }}
             >
               <img 
-                src="/ailogos/ChatGPT-Logo.svg.png" 
+                src="/AILogos/ChatGPT-Logo.svg.png" 
                 alt="ChatGPT logo" 
                 className="w-5 h-5 object-contain"
               />
@@ -45,7 +45,7 @@ export function Hero() {
               transition={{ delay: 0.3 }}
             >
               <img 
-                src="/ailogos/perplexity-ai-icon.webp" 
+                src="/AILogos/perplexity-ai-icon.webp" 
                 alt="Perplexity logo" 
                 className="w-5 h-5 object-contain"
               />
@@ -59,7 +59,7 @@ export function Hero() {
               transition={{ delay: 0.4 }}
             >
               <img 
-                src="/ailogos/Google_AI_2018_29.webp" 
+                src="/AILogos/Google_AI_2018_29.webp" 
                 alt="Google AI logo" 
                 className="w-5 h-5 object-contain"
               />
@@ -73,7 +73,7 @@ export function Hero() {
               transition={{ delay: 0.5 }}
             >
               <img 
-                src="/ailogos/deepseek-ai-icon-logo-png_seeklogo-611473.png" 
+                src="/AILogos/deepseek-ai-icon-logo-png_seeklogo-611473.png" 
                 alt="DeepSeek logo" 
                 className="w-5 h-5 object-contain"
               />
@@ -87,7 +87,7 @@ export function Hero() {
               transition={{ delay: 0.6 }}
             >
               <img 
-                src="/ailogos/Claude_AI_symbol.svg.png" 
+                src="/AILogos/Claude_AI_symbol.svg.png" 
                 alt="Claude logo" 
                 className="w-5 h-5 object-contain"
               />

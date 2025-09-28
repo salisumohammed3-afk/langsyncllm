@@ -12,27 +12,27 @@ interface PlatformAnalysisProps {
 const platformConfig = {
   chatgpt: {
     name: 'ChatGPT',
-    logo: '/ailogos/ChatGPT-Logo.svg.png',
+    logo: '/AILogos/ChatGPT-Logo.svg.png',
     description: 'OpenAI\'s conversational AI'
   },
   perplexity: {
     name: 'Perplexity',
-    logo: '/ailogos/perplexity-ai-icon.webp',
+    logo: '/AILogos/perplexity-ai-icon.webp',
     description: 'AI-powered search engine'
   },
   google_ai: {
     name: 'Google AI',
-    logo: '/ailogos/Google_AI_2018_29.webp',
+    logo: '/AILogos/Google_AI_2018_29.webp',
     description: 'Google\'s AI search features'
   },
   deepseek: {
     name: 'DeepSeek',
-    logo: '/ailogos/deepseek-ai-icon-logo-png_seeklogo-611473.png',
+    logo: '/AILogos/deepseek-ai-icon-logo-png_seeklogo-611473.png',
     description: 'Advanced AI reasoning model'
   },
   claude: {
     name: 'Claude',
-    logo: '/ailogos/Claude_AI_symbol.svg.png',
+    logo: '/AILogos/Claude_AI_symbol.svg.png',
     description: 'Anthropic\'s AI assistant'
   }
 }
