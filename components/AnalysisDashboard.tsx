@@ -9,6 +9,7 @@ import { PlatformAnalysis } from './PlatformAnalysis'
 import { CompetitorGrid } from './CompetitorGrid'
 import { InsightsPanel } from './InsightsPanel'
 import { SentimentDisplay } from './SentimentDisplay'
+import { SimilarCompanies } from './SimilarCompanies'
 
 interface AnalysisDashboardProps {
   brandName: string
@@ -114,7 +115,15 @@ export function AnalysisDashboard({ brandName, results, insights, onNewAnalysis,
 
       {/* Competitor Analysis */}
       {results.allCompetitors.length > 0 && (
-        <CompetitorGrid competitors={results.allCompetitors} />
+        <CompetitorGrid 
+          competitors={results.allCompetitors} 
+          overallScore={results.overallScore}
+        />
+      )}
+
+      {/* Similar Companies from Ocean.io */}
+      {results.similarCompanies && results.similarCompanies.length > 0 && (
+        <SimilarCompanies companies={results.similarCompanies} />
       )}
 
       {/* AI Insights */}

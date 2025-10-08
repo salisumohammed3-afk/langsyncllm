@@ -1,6 +1,7 @@
 import { scrapeAIPlatform } from './openrouter'
 import { calculateVisibilityScore } from './scoring'
 import { extractCompetitors } from './competitor-analysis'
+import { SimilarCompany } from './ocean'
 
 export interface PlatformResult {
   platform: 'chatgpt' | 'perplexity' | 'google_ai' | 'deepseek' | 'claude'
@@ -61,6 +62,7 @@ export interface AnalysisResults {
   overallScore: number
   platforms: PlatformResult[]
   allCompetitors: Competitor[]
+  similarCompanies?: SimilarCompany[]
   timestamp: string
 }
 

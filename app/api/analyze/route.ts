@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { analyzeAIPlatforms } from '@/lib/ai-analysis'
 import { generateInsights } from '@/lib/openai'
 import { generateDemoData } from '@/lib/demo-data'
+import { searchSimilarCompanies, generateDemoSimilarCompanies, SimilarCompany } from '@/lib/ocean'
 
 export async function POST(request: NextRequest) {
   try {
@@ -44,7 +45,8 @@ export async function POST(request: NextRequest) {
         demo: true,
         data: {
           ...demoData.results,
-          insights: demoData.insights
+          insights: demoData.insights,
+          similarCompanies: generateDemoSimilarCompanies(brandName)
         }
       })
     }
@@ -56,11 +58,23 @@ export async function POST(request: NextRequest) {
       // Generate AI insights
       const insights = await generateInsights(analysisResults, brandName)
 
+      // Fetch similar companies from CompanyEnrich (non-blocking)
+      let similarCompanies: SimilarCompany[] = []
+      try {
+        const domain = new URL(websiteUrl).hostname.replace(/^www\./, '')
+        similarCompanies = await searchSimilarCompanies(domain, 6)
+        console.log(`Found ${similarCompanies.length} similar companies from CompanyEnrich`)
+      } catch (enrichError) {
+        console.log('CompanyEnrich search skipped or failed:', enrichError)
+        // Not critical, continue without similar companies
+      }
+
       return NextResponse.json({
         success: true,
         data: {
           ...analysisResults,
-          insights
+          insights,
+          similarCompanies: similarCompanies.length > 0 ? similarCompanies as SimilarCompany[] : undefined
         }
       })
     } catch (apiError) {
@@ -73,7 +87,8 @@ export async function POST(request: NextRequest) {
         fallback: true,
         data: {
           ...demoData.results,
-          insights: demoData.insights
+          insights: demoData.insights,
+          similarCompanies: generateDemoSimilarCompanies(brandName)
         }
       })
     }
