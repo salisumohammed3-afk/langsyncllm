@@ -1,42 +1,4 @@
-// CompanyEnrich API Response Types
-interface CompanyEnrichCompany {
-  id: string
-  name?: string
-  domain?: string
-  website?: string
-  description?: string
-  logo_url?: string
-  industry?: string
-  industries?: string[]
-  employees?: string
-  revenue?: string
-  founded_year?: number
-  location?: {
-    country?: { code?: string; name?: string }
-    state?: { name?: string; code?: string }
-    city?: { name?: string }
-    address?: string
-  }
-  technologies?: string[]
-  socials?: {
-    linkedin_url?: string
-    twitter_url?: string
-    facebook_url?: string
-    instagram_url?: string
-  }
-  // Additional fields that might be in the response
-  [key: string]: any
-}
-
-interface CompanyEnrichResponse {
-  items?: CompanyEnrichCompany[]
-  metadata?: {
-    scores?: Record<string, number>
-  }
-  page?: number
-  totalPages?: number
-  totalItems?: number
-}
+import { Competitor } from './ai-analysis'
 
 export interface SimilarCompany {
   name: string
@@ -61,124 +23,160 @@ export interface SimilarCompany {
   relevance?: string
 }
 
-/**
- * Search for similar companies using CompanyEnrich API
- * @param domain - The domain to find similar companies for
- * @param pageSize - Number of companies to return (default 6)
- */
-export async function searchSimilarCompanies(
-  domain: string,
-  pageSize: number = 6
+interface GPTCompetitor {
+  name: string
+  domain: string
+  description: string
+  industry: string
+  headquarterLocation: string
+  approximateEmployees: number
+  whyCompetitor: string
+}
+
+export async function discoverCompetitors(
+  brandName: string,
+  websiteUrl: string,
+  extractedCompetitors: Competitor[]
 ): Promise<SimilarCompany[]> {
-  const apiKey = process.env.COMPANYENRICH_API_KEY
-  
-  if (!apiKey) {
-    console.log('CompanyEnrich API key not configured')
+  if (!process.env.OPENAI_API_KEY) {
     return []
   }
 
   try {
-    console.log(`Searching for ${pageSize} similar companies to ${domain} via CompanyEnrich...`)
-    
-    // CompanyEnrich expects domain and pageSize
-    const requestBody = {
-      domain: domain,
-      pageSize: pageSize
-    }
-    
-    console.log(`Request to CompanyEnrich:`, requestBody)
-    
-    // Make the request to CompanyEnrich API
-    const response = await fetch(
-      'https://api.companyenrich.com/companies/similar',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify(requestBody)
-      }
-    )
+    const domain = new URL(websiteUrl).hostname.replace(/^www\./, '')
 
-    console.log(`CompanyEnrich API response status:`, response.status)
+    const hints = extractedCompetitors
+      .filter(c => c.url)
+      .slice(0, 10)
+      .map(c => c.name)
+      .join(', ')
+
+    const prompt = `For "${brandName}" (${domain}), return exactly 8 direct competitors as a JSON array.${hints ? ` Hints: ${hints}.` : ''} Prioritize same country/region. Each object: {"name","domain","description","industry","headquarterLocation","approximateEmployees","whyCompetitor"}`
+
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 15000)
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: 'Return only valid JSON array, no markdown.' },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.3,
+        max_tokens: 1000
+      }),
+      signal: controller.signal
+    })
+
+    clearTimeout(timeout)
 
     if (!response.ok) {
-      const errorText = await response.text()
-      console.error(`CompanyEnrich API error:`, response.status, errorText)
-      return []
+      const errBody = await response.text()
+      throw new Error(`OpenAI API error ${response.status}: ${errBody.substring(0, 200)}`)
     }
 
-    const data: CompanyEnrichResponse = await response.json()
-    console.log(`CompanyEnrich API response summary:`, {
-      items: data.items?.length || 0,
-      totalItems: data.totalItems,
-      page: data.page,
-      totalPages: data.totalPages
-    })
-    
-    // CompanyEnrich returns companies in the 'items' array
-    const companies = data.items || []
-    const similarityScores = data.metadata?.scores || {}
-    
-    if (companies.length === 0) {
-      console.log('No similar companies found in response')
-      return []
-    }
+    const completion = await response.json()
+    const raw = completion.choices?.[0]?.message?.content
+    if (!raw) throw new Error('No response from OpenAI')
 
-    console.log(`Found ${companies.length} similar companies:`, companies.map(c => c.name || c.domain))
-    
-    // Transform CompanyEnrich response to our SimilarCompany format
-    const similarCompanies: SimilarCompany[] = companies.map((item) => {
-      const itemDomain = item.domain || item.website?.replace(/^https?:\/\//, '').replace(/\/$/, '') || ''
-      
-      // Get location from nested structure
-      let location = ''
-      if (item.location) {
-        const parts = []
-        if (item.location.city?.name) parts.push(item.location.city.name)
-        if (item.location.state?.code) parts.push(item.location.state.code)
-        else if (item.location.state?.name) parts.push(item.location.state.name)
-        if (item.location.country?.code) parts.push(item.location.country.code)
-        location = parts.join(', ')
-      }
-      
-      // Get similarity score from metadata
-      const similarityScore = similarityScores[item.id]
-      
-      return {
-        name: item.name || itemDomain,
-        domain: itemDomain,
-        description: item.description,
-        logo: item.logo_url,
-        industry: item.industry || item.industries?.[0],
-        companySize: item.employees,
-        employeeCount: undefined, // CompanyEnrich uses employee ranges not counts
-        revenue: item.revenue,
-        founded: item.founded_year,
-        location: location || undefined,
-        technologies: item.technologies?.slice(0, 10),
-        webTraffic: undefined, // CompanyEnrich doesn't provide traffic data
-        social: {
-          linkedin: item.socials?.linkedin_url,
-          twitter: item.socials?.twitter_url
-        },
-        relevance: similarityScore ? `${Math.round(similarityScore * 100)}%` : undefined
-      }
-    })
-    
-    console.log(`Returning ${similarCompanies.length} similar companies`)
-    return similarCompanies
-    
+    const jsonMatch = raw.match(/\[[\s\S]*\]/)
+    if (!jsonMatch) throw new Error('Could not parse JSON array from response')
+
+    const candidates: GPTCompetitor[] = JSON.parse(jsonMatch[0])
+    console.log(`OpenAI returned ${candidates.length} competitor candidates`)
+
+    // Infer the brand's country from the first candidate's whyCompetitor or location hints
+    const brandCountry = inferBrandCountry(candidates, brandName, domain)
+    console.log(`Brand country inferred as: ${brandCountry ?? 'unknown'}`)
+
+    // Sort: same-country first, then rest — preserve GPT ranking within each group
+    const sameCountry = candidates.filter(c =>
+      brandCountry && c.headquarterLocation.toLowerCase().includes(brandCountry)
+    )
+    const otherCountry = candidates.filter(c =>
+      !brandCountry || !c.headquarterLocation.toLowerCase().includes(brandCountry)
+    )
+
+    const ranked = [...sameCountry, ...otherCountry]
+    const top4 = ranked.slice(0, 4)
+
+    const results = top4.map(c => mapToSimilarCompany(c, domain))
+    console.log(`Returning ${results.length} competitors:`, results.map(r => r.name))
+    return results
   } catch (error) {
-    console.error('Error searching similar companies:', error)
+    console.error('Competitor discovery failed:', error)
     return []
   }
 }
 
+function inferBrandCountry(candidates: GPTCompetitor[], brandName: string, domain: string): string | null {
+  const tldCountryMap: Record<string, string> = {
+    '.co.uk': 'united kingdom', '.uk': 'united kingdom',
+    '.de': 'germany', '.fr': 'france', '.jp': 'japan',
+    '.au': 'australia', '.ca': 'canada', '.in': 'india',
+    '.it': 'italy', '.es': 'spain', '.nl': 'netherlands',
+    '.se': 'sweden', '.no': 'norway', '.dk': 'denmark',
+    '.ie': 'ireland', '.nz': 'new zealand', '.sg': 'singapore',
+  }
+
+  for (const [tld, country] of Object.entries(tldCountryMap)) {
+    if (domain.endsWith(tld)) return country
+  }
+
+  // Fall back: most-mentioned country among candidates
+  const countryCounts = new Map<string, number>()
+  for (const c of candidates) {
+    const parts = c.headquarterLocation.toLowerCase().split(',')
+    const country = parts[parts.length - 1]?.trim()
+    if (country) countryCounts.set(country, (countryCounts.get(country) ?? 0) + 1)
+  }
+
+  let best: string | null = null
+  let bestCount = 0
+  for (const [country, count] of countryCounts) {
+    if (count > bestCount) { best = country; bestCount = count }
+  }
+  return best
+}
+
+function mapToSimilarCompany(c: GPTCompetitor, inputDomain: string): SimilarCompany {
+  const cleanedDomain = c.domain
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/\/$/, '')
+    .toLowerCase()
+
+  return {
+    name: c.name,
+    domain: cleanedDomain,
+    description: c.description,
+    logo: `https://www.google.com/s2/favicons?domain=${cleanedDomain}&sz=128`,
+    industry: c.industry,
+    companySize: formatEmployeeRange(c.approximateEmployees),
+    employeeCount: c.approximateEmployees,
+    location: c.headquarterLocation,
+    relevance: c.whyCompetitor
+  }
+}
+
+function formatEmployeeRange(count: number): string {
+  if (count < 50) return '1-50'
+  if (count < 200) return '51-200'
+  if (count < 1000) return '201-1,000'
+  if (count < 5000) return '1,001-5,000'
+  if (count < 10000) return '5,001-10,000'
+  if (count < 50000) return '10,001-50,000'
+  return '50,000+'
+}
+
 /**
- * Generate demo similar companies data for testing
+ * Generate demo competitor data for testing
  */
 export function generateDemoSimilarCompanies(brandName: string): SimilarCompany[] {
   return [
@@ -189,15 +187,8 @@ export function generateDemoSimilarCompanies(brandName: string): SimilarCompany[
       industry: 'Software',
       companySize: '51-200',
       employeeCount: 150,
-      revenue: '$10M-$50M',
-      founded: 2018,
-      location: 'San Francisco, CA',
-      technologies: ['React', 'Node.js', 'AWS', 'MongoDB'],
-      social: {
-        linkedin: 'https://linkedin.com/company/competitor-alpha',
-        twitter: 'https://twitter.com/competitoralpha'
-      },
-      relevance: '95%'
+      location: 'San Francisco, US',
+      relevance: 'Direct competitor in core product offering'
     },
     {
       name: 'Beta Solutions',
@@ -206,14 +197,8 @@ export function generateDemoSimilarCompanies(brandName: string): SimilarCompany[
       industry: 'Technology',
       companySize: '11-50',
       employeeCount: 35,
-      revenue: '$1M-$10M',
-      founded: 2020,
-      location: 'New York, NY',
-      technologies: ['Vue.js', 'Python', 'GCP', 'PostgreSQL'],
-      social: {
-        linkedin: 'https://linkedin.com/company/beta-solutions'
-      },
-      relevance: '87%'
+      location: 'New York, US',
+      relevance: 'Emerging rival targeting same customer segment'
     },
     {
       name: 'Gamma Technologies',
@@ -222,15 +207,8 @@ export function generateDemoSimilarCompanies(brandName: string): SimilarCompany[
       industry: 'SaaS',
       companySize: '201-500',
       employeeCount: 320,
-      revenue: '$50M-$100M',
-      founded: 2015,
-      location: 'Austin, TX',
-      technologies: ['Angular', 'Java', 'Azure', 'Redis'],
-      social: {
-        linkedin: 'https://linkedin.com/company/gamma-technologies',
-        twitter: 'https://twitter.com/gammatech'
-      },
-      relevance: '82%'
+      location: 'Austin, US',
+      relevance: 'Strong contender in enterprise market'
     },
     {
       name: 'Delta Enterprises',
@@ -239,48 +217,8 @@ export function generateDemoSimilarCompanies(brandName: string): SimilarCompany[
       industry: 'Enterprise Software',
       companySize: '101-200',
       employeeCount: 175,
-      revenue: '$25M-$50M',
-      founded: 2016,
-      location: 'Seattle, WA',
-      technologies: ['TypeScript', 'Go', 'Kubernetes', 'Docker'],
-      social: {
-        linkedin: 'https://linkedin.com/company/delta-enterprises'
-      },
-      relevance: '79%'
-    },
-    {
-      name: 'Epsilon Systems',
-      domain: 'epsilon-sys.io',
-      description: 'Cloud-native platform for digital transformation',
-      industry: 'Cloud Services',
-      companySize: '51-100',
-      employeeCount: 85,
-      revenue: '$10M-$25M',
-      founded: 2019,
-      location: 'Boston, MA',
-      technologies: ['React', 'Python', 'AWS', 'Terraform'],
-      social: {
-        linkedin: 'https://linkedin.com/company/epsilon-systems',
-        twitter: 'https://twitter.com/epsilonsys'
-      },
-      relevance: '76%'
-    },
-    {
-      name: 'Zeta Innovation',
-      domain: 'zeta-innov.com',
-      description: 'Cutting-edge solutions for modern workflows',
-      industry: 'B2B SaaS',
-      companySize: '11-50',
-      employeeCount: 42,
-      revenue: '$5M-$10M',
-      founded: 2021,
-      location: 'Denver, CO',
-      technologies: ['Next.js', 'Node.js', 'PostgreSQL', 'Redis'],
-      social: {
-        linkedin: 'https://linkedin.com/company/zeta-innovation'
-      },
-      relevance: '73%'
+      location: 'Seattle, US',
+      relevance: 'Competes on pricing and feature parity'
     }
   ]
 }
-

@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ExternalLink, TrendingUp, Users, Globe, Target, Lightbulb, BarChart3, Award } from 'lucide-react'
 import { Competitor } from '@/lib/ai-analysis'
-import Image from 'next/image'
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts'
 import { extractDomain } from '@/lib/utils'
 

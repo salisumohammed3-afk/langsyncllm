@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Brain, Search, TrendingUp, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { PlatformResult } from '@/lib/ai-analysis'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 
@@ -173,14 +173,4 @@ export function PlatformAnalysis({ platforms }: PlatformAnalysisProps) {
       </div>
     </motion.div>
   )
-}
-
-function getQualityLevel(quality: string): number {
-  switch (quality) {
-    case 'comprehensive': return 4
-    case 'detailed': return 3
-    case 'basic': return 2
-    case 'minimal': return 1
-    default: return 0
-  }
 }

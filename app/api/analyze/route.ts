@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { analyzeAIPlatforms } from '@/lib/ai-analysis'
 import { generateInsights } from '@/lib/openai'
 import { generateDemoData } from '@/lib/demo-data'
-import { searchSimilarCompanies, generateDemoSimilarCompanies, SimilarCompany } from '@/lib/ocean'
+import { discoverCompetitors, generateDemoSimilarCompanies, SimilarCompany } from '@/lib/ocean'
+
+export const maxDuration = 60
 
 export async function POST(request: NextRequest) {
   try {
@@ -22,9 +24,15 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Normalize bare domains to full URLs
+    let normalizedUrl = websiteUrl.trim()
+    if (!/^https?:\/\//i.test(normalizedUrl)) {
+      normalizedUrl = `https://${normalizedUrl}`
+    }
+
     // Validate URL format
     try {
-      new URL(websiteUrl)
+      new URL(normalizedUrl)
     } catch {
       return NextResponse.json(
         { error: 'Please provide a valid website URL' },
@@ -53,28 +61,24 @@ export async function POST(request: NextRequest) {
 
     try {
       // Analyze across all AI platforms
-      const analysisResults = await analyzeAIPlatforms(brandName, websiteUrl)
+      const analysisResults = await analyzeAIPlatforms(brandName, normalizedUrl)
       
-      // Generate AI insights
-      const insights = await generateInsights(analysisResults, brandName)
-
-      // Fetch similar companies from CompanyEnrich (non-blocking)
-      let similarCompanies: SimilarCompany[] = []
-      try {
-        const domain = new URL(websiteUrl).hostname.replace(/^www\./, '')
-        similarCompanies = await searchSimilarCompanies(domain, 6)
-        console.log(`Found ${similarCompanies.length} similar companies from CompanyEnrich`)
-      } catch (enrichError) {
-        console.log('CompanyEnrich search skipped or failed:', enrichError)
-        // Not critical, continue without similar companies
-      }
+      // Run insights and competitor discovery in parallel — they both only need analysisResults
+      const [insights, similarCompanies] = await Promise.all([
+        generateInsights(analysisResults, brandName),
+        discoverCompetitors(brandName, normalizedUrl, analysisResults.allCompetitors)
+          .catch((err) => {
+            console.log('Competitor discovery failed:', err)
+            return [] as SimilarCompany[]
+          })
+      ])
 
       return NextResponse.json({
         success: true,
         data: {
           ...analysisResults,
           insights,
-          similarCompanies: similarCompanies.length > 0 ? similarCompanies as SimilarCompany[] : undefined
+          similarCompanies: similarCompanies.length > 0 ? similarCompanies : undefined
         }
       })
     } catch (apiError) {

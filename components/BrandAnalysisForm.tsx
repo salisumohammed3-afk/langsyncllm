@@ -35,11 +35,16 @@ export function BrandAnalysisForm() {
       return
     }
 
-    // Basic URL validation
+    // Normalize the URL: add https:// if the user typed a bare domain
+    let normalizedUrl = websiteUrl.trim()
+    if (!/^https?:\/\//i.test(normalizedUrl)) {
+      normalizedUrl = `https://${normalizedUrl}`
+    }
+
     try {
-      new URL(websiteUrl.trim())
+      new URL(normalizedUrl)
     } catch {
-      setError('Please enter a valid website URL (e.g., https://example.com)')
+      setError('Please enter a valid website URL (e.g., bbc.co.uk)')
       return
     }
 
@@ -48,6 +53,9 @@ export function BrandAnalysisForm() {
     setAnalysisData(null)
 
     try {
+      const controller = new AbortController()
+      const fetchTimeout = setTimeout(() => controller.abort(), 55000)
+      
       const response = await fetch('/api/analyze', {
         method: 'POST',
         headers: {
@@ -55,12 +63,15 @@ export function BrandAnalysisForm() {
         },
         body: JSON.stringify({
           brandName: brandName.trim(),
-          websiteUrl: websiteUrl.trim(),
+          websiteUrl: normalizedUrl,
         }),
+        signal: controller.signal,
       })
+      
+      clearTimeout(fetchTimeout)
 
       if (!response.ok) {
-        throw new Error('Analysis failed')
+        throw new Error('Analysis failed. Please try again.')
       }
 
       const data = await response.json()
@@ -76,7 +87,11 @@ export function BrandAnalysisForm() {
         throw new Error(data.error || 'Analysis failed')
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred')
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setError('Analysis took too long. Please try again — results are faster on retry.')
+      } else {
+        setError(err instanceof Error ? err.message : 'An error occurred')
+      }
     } finally {
       setIsAnalyzing(false)
     }
@@ -148,11 +163,11 @@ export function BrandAnalysisForm() {
           <div className="relative">
             <Globe className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
             <input
-              type="url"
+              type="text"
               id="websiteUrl"
               value={websiteUrl}
               onChange={(e) => setWebsiteUrl(e.target.value)}
-              placeholder="https://example.com"
+              placeholder="e.g., bbc.co.uk"
               className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
               required
             />

@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Brain, Search, TrendingUp, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useState, useEffect } from 'react'
 
 interface LoadingProgressProps {

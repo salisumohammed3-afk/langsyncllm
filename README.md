@@ -7,7 +7,7 @@ Analyze your brand's visibility across major AI search engines including ChatGPT
 - **Multi-Platform Analysis**: Analyze brand visibility across 5 major AI platforms
 - **Visibility Scoring**: Get detailed scores (0-100) for each platform
 - **Competitor Analysis**: Identify and track competitors mentioned alongside your brand
-- **Similar Companies**: Discover similar companies in your market using Ocean.io intelligence
+- **Top Competitors**: Identify your leading competitors using AI-powered analysis
 - **Sentiment Analysis**: Understand the sentiment of AI responses about your brand
 - **AI-Powered Insights**: Receive actionable recommendations to improve visibility
 - **Beautiful Reports**: Modern, responsive UI with interactive charts and visualizations
@@ -21,7 +21,7 @@ Analyze your brand's visibility across major AI search engines including ChatGPT
 - **Charts**: Recharts
 - **Icons**: Lucide React
 - **AI Integration**: OpenRouter API, OpenAI API
-- **Company Intelligence**: CompanyEnrich API
+- **Competitor Discovery**: OpenAI API
 
 ## Getting Started
 
@@ -30,7 +30,7 @@ Analyze your brand's visibility across major AI search engines including ChatGPT
 - Node.js 18+ and npm
 - OpenRouter API key (for AI platform access)
 - OpenAI API key (for insights generation)
-- CompanyEnrich API key (optional - for similar companies feature)
+- OpenAI API key (optional - for insights and competitor discovery)
 
 ### Installation
 
@@ -49,7 +49,6 @@ npm install
 ```env
 OPENROUTER_API_KEY=your_openrouter_api_key_here
 OPENAI_API_KEY=your_openai_api_key_here
-COMPANYENRICH_API_KEY=your_companyenrich_api_key_here
 ```
 
 4. Run the development server:
@@ -71,7 +70,6 @@ The easiest way to deploy is using [Vercel](https://vercel.com):
 2. Add your environment variables:
    - `OPENROUTER_API_KEY`
    - `OPENAI_API_KEY`
-   - `COMPANYENRICH_API_KEY` (optional)
 3. Deploy!
 
 ## Environment Variables
@@ -80,13 +78,11 @@ The easiest way to deploy is using [Vercel](https://vercel.com):
 |----------|-------------|----------|
 | `OPENROUTER_API_KEY` | Your OpenRouter API key for accessing AI models | Yes |
 | `OPENAI_API_KEY` | Your OpenAI API key for generating insights | Yes |
-| `COMPANYENRICH_API_KEY` | Your CompanyEnrich API key for similar companies feature | No |
 
 ## API Keys
 
 - **OpenRouter**: Get your API key from [https://openrouter.ai/](https://openrouter.ai/)
 - **OpenAI**: Get your API key from [https://platform.openai.com/](https://platform.openai.com/)
-- **CompanyEnrich** (Optional): Get your API key from [https://companyenrich.com/](https://companyenrich.com/)
 
 For detailed setup instructions, see [API_SETUP.md](./API_SETUP.md).
 

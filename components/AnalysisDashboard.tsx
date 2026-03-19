@@ -50,7 +50,7 @@ export function AnalysisDashboard({ brandName, results, insights, onNewAnalysis,
                   : 'API credentials not configured. Showing demo data for demonstration purposes.'
                 } 
                 <br />
-                To analyze real data, please configure your Oxylabs and OpenAI API credentials in the .env.local file.
+                To analyze real data, please configure your OpenRouter and OpenAI API credentials in the .env.local file.
               </p>
             </div>
           </div>
@@ -121,7 +121,7 @@ export function AnalysisDashboard({ brandName, results, insights, onNewAnalysis,
         />
       )}
 
-      {/* Similar Companies from Ocean.io */}
+      {/* Top Competitors */}
       {results.similarCompanies && results.similarCompanies.length > 0 && (
         <SimilarCompanies companies={results.similarCompanies} />
       )}

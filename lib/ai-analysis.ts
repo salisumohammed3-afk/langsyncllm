@@ -123,11 +123,11 @@ export async function analyzeAIPlatforms(
   // Aggregate competitors across all platforms
   const allCompetitors = aggregateCompetitors(platformResults, brandName)
   
-  // Calculate overall score
-  const overallScore = Math.round(
-    platformResults.reduce((sum, result) => sum + result.visibilityScore.totalScore, 0) / 
-    platformResults.length
-  )
+  // Calculate overall score (only from platforms that returned data)
+  const successfulPlatforms = platformResults.filter(r => r.visibilityScore.totalScore > 0)
+  const overallScore = successfulPlatforms.length > 0
+    ? Math.round(successfulPlatforms.reduce((sum, r) => sum + r.visibilityScore.totalScore, 0) / successfulPlatforms.length)
+    : 0
 
   return {
     overallScore,
@@ -138,25 +138,14 @@ export async function analyzeAIPlatforms(
 }
 
 function generateAnalysisQuery(brandName: string, websiteUrl: string): string {
-  return `Provide a structured brand visibility and competitive analysis for ${brandName} (${websiteUrl}). The output should include the following sections:
+  return `Analyze ${brandName} (${websiteUrl}). Be concise.
 
-**Analysis**: A detailed overview of how the brand is represented, including visibility across LLM engines, sentiment, and positioning within its industry. Include commentary on services, strengths, weaknesses, and market perception.
+**Share of Voice**: Estimated market visibility as a percentage (major global brands: 70-95%, industry leaders: 40-70%, niche brands: 20-40%, smaller brands: 5-20%).
 
-**Brand Website Identified**: List the official website.
+**Competitors Identified**: List 5-8 competitors with their official website URLs, e.g.:
+- CompanyName - https://example.com
 
-**Share of Voice**: Provide an estimated percentage of market visibility. 
-IMPORTANT SCORING GUIDELINES:
-- Major global brands (e.g., Amazon, Google, Apple, eBay, Microsoft) should score 70-95%
-- Well-known industry leaders should score 40-70%
-- Established niche brands should score 20-40%
-- Smaller or newer brands should score 5-20%
-Consider the brand's global reach, market cap, brand recognition, and dominance in their sector.
-
-**Competitors Identified**: List at least 5–10 competitors mentioned alongside the brand, including their names and official URLs.
-
-**Overall Summary**: Summarize the brand's role and position within the industry.
-
-Format the response in clear sections with headings.`
+**Summary**: 2-3 sentences on ${brandName}'s market position and strengths.`
 }
 
 function aggregateCompetitors(platformResults: PlatformResult[], brandName: string): Competitor[] {

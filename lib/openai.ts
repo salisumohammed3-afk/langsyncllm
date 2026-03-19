@@ -1,9 +1,4 @@
-import OpenAI from 'openai'
 import { AnalysisResults } from './ai-analysis'
-
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-})
 
 export interface AIInsights {
   summary: string
@@ -38,96 +33,72 @@ export async function generateInsights(
   const prompt = createInsightsPrompt(analysisResults, brandName)
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4-turbo-preview', // Using GPT-4 as specified in memory
-      messages: [
-        {
-          role: 'system',
-          content: `You are an expert AI search visibility analyst. Analyze brand visibility data and provide actionable insights to improve AI search presence. Focus on practical, data-driven recommendations.`
-        },
-        {
-          role: 'user',
-          content: prompt
-        }
-      ],
-      temperature: 0.7,
-      max_tokens: 2000
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 15000)
+
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [
+          {
+            role: 'system',
+            content: 'You are an expert AI search visibility analyst. Provide actionable insights in JSON format.'
+          },
+          { role: 'user', content: prompt }
+        ],
+        temperature: 0.7,
+        max_tokens: 1500
+      }),
+      signal: controller.signal
     })
 
-    const response = completion.choices[0]?.message?.content
-    if (!response) {
-      throw new Error('No response from OpenAI')
+    clearTimeout(timeout)
+
+    if (!response.ok) {
+      const errText = await response.text()
+      console.error(`OpenAI insights error: ${response.status} ${errText.substring(0, 200)}`)
+      throw new Error(`OpenAI API error: ${response.status}`)
     }
 
-    return parseInsightsResponse(response, analysisResults)
+    const data = await response.json()
+    const content = data.choices?.[0]?.message?.content
+    if (!content) throw new Error('No response from OpenAI')
+
+    return parseInsightsResponse(content, analysisResults)
 
   } catch (error) {
     console.error('Error generating insights:', error)
-    
-    // Always fallback to ensure we return valid insights
     return generateFallbackInsights(analysisResults, brandName)
   }
 }
 
 function createInsightsPrompt(results: AnalysisResults, brandName: string): string {
   const platformSummary = results.platforms.map(p => 
-    `${p.platform}: Score ${p.visibilityScore.totalScore}/100, ${p.visibilityScore.brandMentions} mentions, ${p.competitors.length} competitors identified`
-  ).join('\n')
+    `${p.platform}: ${p.visibilityScore.totalScore}/100, ${p.visibilityScore.brandMentions} mentions`
+  ).join('; ')
 
   const topCompetitors = results.allCompetitors
     .slice(0, 5)
-    .map(c => `${c.name} (${c.shareOfVoice}% share, ${c.mentions} mentions)`)
+    .map(c => c.name)
     .join(', ')
 
-  return `Analyze the AI search visibility for ${brandName} based on this data:
+  return `Analyze AI visibility for ${brandName}. Score: ${results.overallScore}/100. Platforms: ${platformSummary}. Competitors: ${topCompetitors || 'none identified'}.
 
-OVERALL PERFORMANCE:
-- Overall Visibility Score: ${results.overallScore}/100
-- Analysis Date: ${results.timestamp}
-
-PLATFORM BREAKDOWN:
-${platformSummary}
-
-TOP COMPETITORS:
-${topCompetitors}
-
-Please provide a comprehensive analysis in the following JSON format:
-{
-  "summary": "2-3 sentence overview of brand's AI visibility performance",
-  "visibilityAnalysis": {
-    "strengths": ["3-4 key strengths based on the data"],
-    "weaknesses": ["3-4 areas needing improvement"],
-    "opportunities": ["3-4 opportunities to improve visibility"]
-  },
-  "recommendations": {
-    "immediate": ["3-4 actions to take within 30 days"],
-    "longTerm": ["3-4 strategic initiatives for 3-6 months"],
-    "contentStrategy": ["3-4 content creation recommendations"]
-  },
-  "competitivePositioning": "Analysis of how the brand compares to competitors",
-  "improvedQueries": ["5 optimized search queries to improve visibility"],
-  "platformSpecificInsights": {
-    "chatgpt": "Specific insights and recommendations for ChatGPT",
-    "perplexity": "Specific insights and recommendations for Perplexity",
-    "google_ai": "Specific insights and recommendations for Google AI"
-  }
-}
-
-Ensure all recommendations are specific, actionable, and based on the actual data provided.`
+Return JSON: {"summary":"2-3 sentences","visibilityAnalysis":{"strengths":["..."],"weaknesses":["..."],"opportunities":["..."]},"recommendations":{"immediate":["..."],"longTerm":["..."],"contentStrategy":["..."]},"competitivePositioning":"...","improvedQueries":["..."],"platformSpecificInsights":{"chatgpt":"...","perplexity":"...","google_ai":"..."}}`
 }
 
 function parseInsightsResponse(response: string, results: AnalysisResults): AIInsights {
   try {
-    // Try to extract JSON from the response
     const jsonMatch = response.match(/\{[\s\S]*\}/)
     if (jsonMatch) {
-      const parsed = JSON.parse(jsonMatch[0])
-      return parsed as AIInsights
+      return JSON.parse(jsonMatch[0]) as AIInsights
     }
-    
-    // If no JSON found, create structured response from text
     throw new Error('No JSON found in response')
-    
   } catch (error) {
     console.error('Error parsing insights response:', error)
     return generateFallbackInsights(results, '')

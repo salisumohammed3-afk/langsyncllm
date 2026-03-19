@@ -7,12 +7,14 @@ interface OpenRouterResponse {
 }
 
 const MODEL_MAP = {
-  'chatgpt': 'openai/gpt-4o',
+  'chatgpt': 'openai/gpt-4o-mini',
   'perplexity': 'perplexity/sonar',
-  'google_ai': 'google/gemini-2.5-flash',
-  'deepseek': 'deepseek/deepseek-v3.1-terminus',
-  'claude': 'anthropic/claude-sonnet-4'
+  'google_ai': 'google/gemini-2.0-flash-001',
+  'deepseek': 'deepseek/deepseek-chat',
+  'claude': 'anthropic/claude-3-haiku'
 } as const
+
+const PLATFORM_TIMEOUT_MS = 15000
 
 export async function scrapeAIPlatform(
   platform: 'chatgpt' | 'perplexity' | 'google_ai' | 'deepseek' | 'claude',
@@ -27,7 +29,8 @@ export async function scrapeAIPlatform(
   const model = MODEL_MAP[platform]
   
   try {
-    console.log(`Querying ${platform} via OpenRouter with model ${model}...`)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), PLATFORM_TIMEOUT_MS)
     
     const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -38,38 +41,39 @@ export async function scrapeAIPlatform(
         'X-Title': 'LangSync Brand Visibility Analytics'
       },
       body: JSON.stringify({
-        model: model,
-        messages: [
-          {
-            role: 'user',
-            content: query
-          }
-        ],
+        model,
+        messages: [{ role: 'user', content: query }],
         temperature: 0.7,
-        max_tokens: 2000
-      })
+        max_tokens: 800
+      }),
+      signal: controller.signal
     })
+    
+    clearTimeout(timeout)
 
     if (!response.ok) {
       const errorText = await response.text()
-      console.error(`OpenRouter API error for ${platform}:`, response.status, errorText)
+      console.error(`OpenRouter error for ${platform}: ${response.status} ${errorText.substring(0, 200)}`)
       throw new Error(`OpenRouter API error: ${response.status}`)
     }
 
     const data: OpenRouterResponse = await response.json()
     
     if (!data.choices || data.choices.length === 0) {
-      throw new Error(`No response from ${platform} via OpenRouter`)
+      throw new Error(`No response from ${platform}`)
     }
 
     const content = data.choices[0].message.content
-    console.log(`${platform} response length:`, content.length)
-    console.log(`${platform} response preview:`, content.substring(0, 500))
+    console.log(`${platform}: ${content.length} chars`)
     
     return content
     
   } catch (error) {
-    console.error(`Error querying ${platform}:`, error)
+    if (error instanceof Error && error.name === 'AbortError') {
+      console.error(`${platform}: timed out after ${PLATFORM_TIMEOUT_MS}ms`)
+    } else {
+      console.error(`${platform}: ${error}`)
+    }
     throw error
   }
 }

@@ -33,9 +33,9 @@ export function SimilarCompanies({ companies }: SimilarCompaniesProps) {
       className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100"
     >
       <div className="mb-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Similar Companies</h2>
+        <h2 className="text-2xl font-bold text-gray-900 mb-2">Top Competitors</h2>
         <p className="text-gray-600">
-          Companies in similar markets and industries
+          Leading competitors identified across AI platforms
         </p>
       </div>
 
@@ -44,7 +44,7 @@ export function SimilarCompanies({ companies }: SimilarCompaniesProps) {
         <div className="p-4 bg-blue-50 rounded-lg">
           <Building2 className="w-8 h-8 text-blue-600 mb-2" />
           <div className="text-2xl font-bold text-blue-900">{companies.length}</div>
-          <div className="text-sm text-blue-600">Similar Companies</div>
+          <div className="text-sm text-blue-600">Top Competitors</div>
         </div>
         <div className="p-4 bg-green-50 rounded-lg">
           <Users className="w-8 h-8 text-green-600 mb-2" />
@@ -138,10 +138,10 @@ export function SimilarCompanies({ companies }: SimilarCompaniesProps) {
                 </p>
               )}
 
-              {/* Relevance Badge */}
+              {/* Why they compete */}
               {company.relevance && (
-                <div className="inline-flex items-center px-2 py-1 bg-green-100 text-green-700 text-xs font-medium rounded-full mb-3">
-                  Relevance: {company.relevance}
+                <div className="inline-flex items-center px-2 py-1 bg-blue-50 text-blue-700 text-xs font-medium rounded-lg mb-3">
+                  {company.relevance}
                 </div>
               )}
             </div>
