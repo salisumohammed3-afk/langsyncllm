@@ -9,7 +9,7 @@ interface OpenRouterResponse {
 const MODEL_MAP = {
   'chatgpt': 'openai/gpt-4o-mini',
   'perplexity': 'perplexity/sonar',
-  'google_ai': 'google/gemini-2.0-flash-001',
+  'google_ai': 'google/gemini-2.5-flash',
   'deepseek': 'deepseek/deepseek-chat',
   'claude': 'anthropic/claude-3-haiku'
 } as const
